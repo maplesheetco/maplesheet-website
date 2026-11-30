@@ -18,8 +18,8 @@ export const DEFAULT_OG_IMAGE = "/og.png";
 // Fixed pages. Keys are the URL path.
 export const STATIC_META = {
   "/": {
-    title: "MapleSheet Co. — Canadian TFSA, RRSP & RESP Trackers",
-    description: "Google Sheets trackers for Canadian investors in every province — TFSA, RRSP, RESP, FHSA & Margin. Live prices, one-time purchase, no subscription.",
+    title: "MapleSheet Co. | TFSA, RRSP & FHSA Tracker Spreadsheets",
+    description: "Google Sheets trackers for Canadian TFSA, RRSP, FHSA, RESP & margin accounts. Room, ACB and dividends done for you. One-time price, no subscription.",
   },
   "/trackers": {
     title: "TFSA, RRSP, RESP, FHSA & Margin Trackers | MapleSheet Co.",
@@ -70,9 +70,29 @@ export function metaDescription(text, max = 158) {
 // brand suffix rather than lose the end of the name.
 const withBrand = (name) => (name.length <= 44 ? `${name} | MapleSheet Co.` : name);
 
+// Search-friendly titles for the single-account trackers, which people find
+// by searching "TFSA tracker spreadsheet" and similar. Others use their name.
+const TRACKER_TITLES = {
+  "tfsa-tracker": "TFSA Tracker Spreadsheet for Google Sheets | MapleSheet",
+  "rrsp-tracker": "RRSP Tracker Spreadsheet for Google Sheets | MapleSheet",
+  "fhsa-tracker": "FHSA Tracker Spreadsheet for Google Sheets | MapleSheet",
+  "resp-tracker": "RESP & CESG Tracker Spreadsheet (Google Sheets) | MapleSheet",
+  "margin-account-tracker": "Margin Account & ACB Tracker Spreadsheet | MapleSheet",
+};
+
+// Dates of the last real change to each kind of page, for <lastmod> in the
+// sitemap. Bump the matching date when you change those pages' content.
+// Articles use their own `updated` (or `date`) field instead.
+export const PAGES_UPDATED = {
+  "/": "2026-11-30",
+  "/trackers": "2026-11-30",
+  trackerPages: "2026-11-30",
+  provinces: "2026-11-30",
+};
+
 export function trackerMeta(product) {
   return {
-    title: withBrand(product.name),
+    title: TRACKER_TITLES[product.slug] || withBrand(product.name),
     description: metaDescription(product.longDescription || product.desc),
     image: cardImage(product) || DEFAULT_OG_IMAGE,
   };
@@ -92,6 +112,37 @@ export function isLiveArticle(r, today = new Date()) {
   return r.type === "article" && r.slug && r.live !== false && new Date(r.date) <= today;
 }
 
+// Non-guide pages an article's `related` list can point to by path.
+const RELATED_PAGES = {
+  "/provinces": "Tax brackets by province and territory (2026)",
+  "/tools": "Free TFSA, RRSP and RESP calculators",
+};
+const TOPICS = ["tfsa", "rrsp", "fhsa", "resp", "acb", "spousal", "invest"];
+const topicsOf = (r) => TOPICS.filter((t) => `${r.slug} ${r.title}`.toLowerCase().includes(t));
+
+// Up to 4 "Keep reading" links for an article: its own `related` list first
+// (guide slugs, or a path from RELATED_PAGES), then live guides that share
+// the most topics (TFSA, RRSP…), newest first.
+export function relatedArticles(article, today = new Date(), max = 4) {
+  const live = RESOURCES.filter((r) => isLiveArticle(r, today) && r.slug !== article.slug && r.slug !== "welcome");
+  const picked = [];
+  for (const ref of article.related || []) {
+    if (RELATED_PAGES[ref]) picked.push({ slug: ref, href: ref, title: RELATED_PAGES[ref] });
+    else {
+      const r = live.find((x) => x.slug === ref);
+      if (r) picked.push(r);
+    }
+  }
+  const mine = topicsOf(article);
+  const rest = live
+    .filter((r) => !picked.some((x) => x.slug === r.slug))
+    .map((r) => ({ r, score: topicsOf(r).filter((t) => mine.includes(t)).length }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || new Date(b.r.date) - new Date(a.r.date))
+    .map((x) => x.r);
+  return [...picked, ...rest].slice(0, max);
+}
+
 export const trackerPages = () => CATALOG.filter((p) => p.slug);
 // Every article with a page, including ones scheduled for a future date —
 // the build writes their page ahead of time so it's already there the day
@@ -99,14 +150,18 @@ export const trackerPages = () => CATALOG.filter((p) => p.slug);
 export const allArticles = () => RESOURCES.filter((r) => r.type === "article" && r.slug && r.live !== false);
 export const liveArticles = (today = new Date()) => RESOURCES.filter((r) => isLiveArticle(r, today));
 
+const newestArticleDate = (today) =>
+  liveArticles(today).map((r) => r.updated || r.date).sort().pop();
+
 // sitemap.xml contents. Built per request by api/sitemap.js, so a scheduled
 // article shows up in the sitemap the day it goes live — no redeploy needed.
 export function buildSitemapXml(today = new Date()) {
   const staticPages = [
-    { loc: "/", changefreq: "weekly", priority: "1.0" },
-    { loc: "/trackers", changefreq: "weekly", priority: "0.9" },
+    { loc: "/", lastmod: PAGES_UPDATED["/"], changefreq: "weekly", priority: "1.0" },
+    { loc: "/trackers", lastmod: PAGES_UPDATED["/trackers"], changefreq: "weekly", priority: "0.9" },
     { loc: "/tools", changefreq: "monthly", priority: "0.8" },
-    { loc: "/resources", changefreq: "weekly", priority: "0.8" },
+    // The guides index changes whenever a guide goes live or is updated.
+    { loc: "/resources", lastmod: newestArticleDate(today), changefreq: "weekly", priority: "0.8" },
     { loc: "/about", changefreq: "monthly", priority: "0.6" },
     { loc: "/contact", changefreq: "yearly", priority: "0.5" },
     { loc: "/disclaimer", changefreq: "yearly", priority: "0.3" },
@@ -116,6 +171,7 @@ export function buildSitemapXml(today = new Date()) {
   // own /trackers/:slug page.
   const productPages = trackerPages().map((p) => ({
     loc: `/trackers/${p.slug}`,
+    lastmod: PAGES_UPDATED.trackerPages,
     changefreq: "monthly",
     priority: p.tag === "Flagship" ? "0.75" : "0.7",
   }));
@@ -127,8 +183,8 @@ export function buildSitemapXml(today = new Date()) {
   }));
 
   const provincePages = [
-    { loc: "/provinces", changefreq: "yearly", priority: "0.7" },
-    ...PROVINCES.map((p) => ({ loc: `/provinces/${p.slug}`, changefreq: "yearly", priority: "0.6" })),
+    { loc: "/provinces", lastmod: PAGES_UPDATED.provinces, changefreq: "yearly", priority: "0.7" },
+    ...PROVINCES.map((p) => ({ loc: `/provinces/${p.slug}`, lastmod: PAGES_UPDATED.provinces, changefreq: "yearly", priority: "0.6" })),
   ];
 
   const entries = [...staticPages, ...productPages, ...articlePages, ...provincePages].map((p) => [

@@ -2,8 +2,9 @@ import React from "react";
 import { useParams, Link } from "react-router-dom";
 import { B, RESOURCES } from "../data.js";
 import { PageHead, usePageMeta, useJsonLd, Reveal, Picture } from "../ui.jsx";
-import { articleMeta } from "../seo.js";
+import { articleMeta, relatedArticles, SITE_URL } from "../seo.js";
 import { CATALOG } from "../trackerPages.js";
+import { PROVINCES } from "../provinces.js";
 import { NewsletterBox } from "./Resources.jsx";
 
 // Lightweight inline-markdown renderer: supports **bold**, *italic*, and
@@ -162,6 +163,25 @@ export default function Article() {
     },
     mainEntityOfPage: { "@type": "WebPage", "@id": `https://www.maplesheet.ca/resources/${article.slug}` },
   } : null, "article-schema");
+  // Breadcrumb trail (Home › Guides › this guide). Google can show it in
+  // place of the bare URL in search results.
+  useJsonLd(article ? {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Guides", item: `${SITE_URL}/resources` },
+      { "@type": "ListItem", position: 3, name: article.title, item: `${SITE_URL}/resources/${article.slug}` },
+    ],
+  } : null, "breadcrumbs");
+  // Optional `faq` field: [question, answer] pairs, shown at the end of the
+  // guide and marked up as FAQPage. Answers are plain text and must say the
+  // same thing as the guide itself.
+  useJsonLd(article?.faq?.length ? {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: article.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+  } : null, "article-faq");
 
   if (!article) {
     return (
@@ -180,6 +200,9 @@ export default function Article() {
 
   const raw = article.body || article.summary;
   const blocks = Array.isArray(raw) ? raw : [raw];
+  // The FAQ goes before the closing "---" + disclaimer, if the guide has one.
+  const lastRule = blocks.lastIndexOf("---");
+  const faqAt = lastRule >= blocks.length - 2 && lastRule > 0 ? lastRule : blocks.length;
 
   // A few other live guides to keep readers on the site once they finish
   // this one — same live/date gate as the main list, newest first, current
@@ -215,8 +238,12 @@ export default function Article() {
               border: `1px solid ${B.line}`, aspectRatio: "1200 / 630", objectFit: "cover",
             }} />
           )}
-          {blocks.map((block, i) => renderBlock(block, i))}
+          {blocks.slice(0, faqAt).map((block, i) => renderBlock(block, i))}
+          {article.faq?.length > 0 && <ArticleFaq faq={article.faq} />}
+          {blocks.slice(faqAt).map((block, i) => renderBlock(block, faqAt + i))}
           {tracker && <TrackerCta product={tracker} />}
+          <RelatedGuides guides={relatedArticles(article, today)} />
+          {article.slug !== "welcome" && <ProvinceLinks />}
         </Reveal>
 
         <div className="ml-article-sidebar">
@@ -260,6 +287,61 @@ export default function Article() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Questions answered in a sentence or two. Kept visible (not an accordion)
+// so the text matches the FAQPage markup.
+function ArticleFaq({ faq }) {
+  return (
+    <section style={{ marginTop: 22 }}>
+      <h2 style={{ fontSize: 16.5, fontWeight: 700, color: B.white, margin: "0 0 12px" }}>Frequently asked questions</h2>
+      {faq.map(([q, a]) => (
+        <div key={q} style={{ borderTop: `1px solid ${B.line}`, padding: "12px 0 4px" }}>
+          <h3 style={{ fontSize: 14.5, fontWeight: 700, color: B.white, margin: "0 0 6px" }}>{q}</h3>
+          <p style={{ color: B.grayLight, fontSize: 14.5, lineHeight: 1.7, margin: "0 0 8px" }}>{renderInline(a, q)}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// "Keep reading": guides on the same account, linked inside the article
+// itself so every guide is reachable from several others (Google finds and
+// values pages that other pages link to in context).
+function RelatedGuides({ guides }) {
+  if (!guides.length) return null;
+  return (
+    <nav aria-label="Related guides" style={{ marginTop: 26, paddingTop: 18, borderTop: `1px solid ${B.line}` }}>
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: B.gray, marginBottom: 10 }}>KEEP READING</div>
+      <ul style={{ margin: 0, paddingLeft: 18 }}>
+        {guides.map((g) => (
+          <li key={g.slug} style={{ margin: "0 0 8px", lineHeight: 1.5 }}>
+            <Link to={g.href || `/resources/${g.slug}`} style={{ color: B.red, fontWeight: 600, fontSize: 14.5 }}>{g.title}</Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+// Every guide links to all 13 province pages: tax savings depend on where
+// you live, and these links are how Google finds and values those pages.
+function ProvinceLinks() {
+  return (
+    <nav aria-label="Province guides" style={{ marginTop: 22 }}>
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: B.gray, marginBottom: 10 }}>
+        2026 TAX BRACKETS BY PROVINCE
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {PROVINCES.map((p) => (
+          <Link key={p.slug} to={`/provinces/${p.slug}`} style={{
+            fontSize: 12.5, color: B.grayLight, border: `1px solid ${B.line}`, borderRadius: 999,
+            padding: "4px 11px", textDecoration: "none",
+          }}>{p.name}</Link>
+        ))}
+      </div>
+    </nav>
   );
 }
 

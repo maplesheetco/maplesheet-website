@@ -271,11 +271,43 @@ export const provinceBySlug = (slug) => PROVINCES.find((p) => p.slug === slug);
 const money = (n) => "$" + Math.round(n).toLocaleString("en-CA");
 export { money };
 
+const pctText = (n) => `${Number(n.toFixed(2))}%`;
+
+// Google shows about 60 characters of a title. Lead with the search term
+// ("Ontario tax brackets 2026") and add the hook only when it fits.
 export function provinceMeta(p) {
+  const long = `${p.name} Tax Brackets ${TAX_YEAR}: Combined Rates & RRSP Savings`;
+  const short = `${p.name} Tax Brackets ${TAX_YEAR} & Combined Rates`;
+  const level = p.kind === "territory" ? "territorial" : "provincial";
+  const r80 = combinedRate(p, 80000);
   return {
-    title: `${p.name} Tax Brackets ${TAX_YEAR} & Investing Guide | MapleSheet`,
-    description: `${p.name}'s ${TAX_YEAR} tax brackets, your combined federal + ${p.kind === "territory" ? "territorial" : "provincial"} rate, what an RRSP saves you, and how to set ${p.code} in your MapleSheet tracker.`,
+    title: long.length <= 60 ? long : short.length <= 60 ? short : `${p.name} Tax Brackets ${TAX_YEAR}`,
+    // Real numbers in the snippet: searchers can see the answer is here.
+    description: `${p.name} ${TAX_YEAR}: ${p.brackets.length} ${level} brackets from ${pctText(p.brackets[0][1])}, ${pctText(topRate(p))} top combined rate, about ${pctText(r80)} at $80,000. See what an RRSP or FHSA saves you.`,
   };
+}
+
+// Questions shown (and marked up as FAQPage) on every province page, worked
+// out from that province's own brackets, followed by its hand-written ones.
+export function provinceFaqs(p) {
+  const level = p.kind === "territory" ? "territorial" : "provincial";
+  let from = 0;
+  const list = p.brackets.map(([upTo, rate]) => {
+    const part = upTo === Infinity ? `${pctText(rate)} over ${money(from)}` : `${pctText(rate)} ${from === 0 ? "up to" : "to"} ${money(upTo)}`;
+    from = upTo;
+    return part;
+  }).join(", ");
+  const r80 = combinedRate(p, 80000);
+  const r120 = combinedRate(p, 120000);
+  const auto = [
+    [`What are the ${TAX_YEAR} ${p.name} tax brackets?`,
+      `${p.name} has ${p.brackets.length} ${level} tax brackets for ${TAX_YEAR}: ${list}.${p.surtax ? " Higher incomes also pay the Ontario surtax." : ""} Federal tax is charged on top of these${p.quebec ? ", reduced by the 16.5% Quebec abatement" : ""}.`],
+    [`What is the combined marginal tax rate on $80,000 in ${p.name}?`,
+      `About ${pctText(r80)} in ${TAX_YEAR} (federal plus ${level}), for a single filer with employment or interest income and only the basic personal amounts. At $120,000 it is about ${pctText(r120)}.`],
+    [`How much does a ${money(RRSP_EXAMPLE)} RRSP contribution save in ${p.name}?`,
+      `About ${money((RRSP_EXAMPLE * r80) / 100)} at $80,000 of taxable income and about ${money((RRSP_EXAMPLE * r120) / 100)} at $120,000, if the deduction stays within one bracket. An FHSA deduction saves the same amount.`],
+  ];
+  return [...auto, ...p.faqs];
 }
 
 export const PROVINCES_HUB_META = {

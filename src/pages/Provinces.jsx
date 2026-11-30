@@ -1,12 +1,13 @@
 import React from "react";
 import { Link, useParams } from "react-router-dom";
-import { B, PRODUCTS } from "../data.js";
+import { B, PRODUCTS, RESOURCES } from "../data.js";
+import { isLiveArticle } from "../seo.js";
 import { CATALOG } from "../trackerPages.js";
 import { PageHead, RedWord, usePageMeta, useJsonLd, Reveal } from "../ui.jsx";
 import { SITE_URL, NOT_FOUND_META } from "../seo.js";
 import {
   PROVINCES, TAX_YEAR, FEDERAL_BRACKETS, SAMPLE_INCOMES, RRSP_EXAMPLE,
-  combinedRate, topRate, provinceBySlug, provinceMeta, PROVINCES_HUB_META, money,
+  combinedRate, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
 } from "../provinces.js";
 
 // The /provinces hub and one guide per province/territory. Content lives in
@@ -77,6 +78,20 @@ function Faqs({ faqs }) {
       ))}
     </div>
   );
+}
+
+// Guides linked from every province page: what a deduction is worth depends
+// on the province's rate, so these are the natural next read. Provinces
+// with their own RESP grant (BC, Quebec) get the RESP guide first.
+const PROVINCE_GUIDES = [
+  "tfsa-vs-rrsp", "rrsp-tax-refund-what-should-you-do-with-it", "fhsa-guide",
+  "resp-cesg-explained", "rrsp-deduction-limit-vs-contribution-room", "tfsa-contribution-room-2026",
+];
+function provinceGuides(p) {
+  const order = p.code === "BC" || p.code === "QC"
+    ? ["resp-cesg-explained", ...PROVINCE_GUIDES.filter((s) => s !== "resp-cesg-explained")]
+    : PROVINCE_GUIDES;
+  return order.map((s) => RESOURCES.find((r) => r.slug === s)).filter((r) => r && isLiveArticle(r)).slice(0, 4);
 }
 
 function SetupSteps({ p }) {
@@ -183,7 +198,8 @@ export function ProvincePage() {
   usePageMeta(p ? provinceMeta(p) : { ...NOT_FOUND_META, noindex: true });
   const crumbs = p ? [["Home", "/"], ["Province Guides", "/provinces"], [p.name, `/provinces/${p.slug}`]] : [];
   useJsonLd(p ? breadcrumbLd(crumbs) : null, "breadcrumbs");
-  useJsonLd(p ? faqLd(p.faqs) : null, "province-faq");
+  const faqs = p ? provinceFaqs(p) : [];
+  useJsonLd(p ? faqLd(faqs) : null, "province-faq");
   if (!p) {
     return (
       <div style={{ maxWidth: 700, margin: "0 auto", padding: "80px 24px", textAlign: "center" }}>
@@ -260,8 +276,20 @@ export function ProvincePage() {
         </section>
 
         <section>
+          <h2 style={h2}>Guides for {p.name} investors</h2>
+          <div className="ml-prov-2">
+            {provinceGuides(p).map((g) => (
+              <Link key={g.slug} to={`/resources/${g.slug}`} className="ml-card" style={{ ...card, textDecoration: "none", display: "block" }}>
+                <div style={{ fontSize: 15.5, fontWeight: 700, color: B.white, marginBottom: 4 }}>{g.title}</div>
+                <div style={{ fontSize: 13.5, color: B.gray, lineHeight: 1.5 }}>{g.summary}</div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section>
           <h2 style={h2}>{p.name} questions</h2>
-          <Faqs faqs={p.faqs} />
+          <Faqs faqs={faqs} />
         </section>
 
         <section>
