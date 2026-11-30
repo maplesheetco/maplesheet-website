@@ -217,6 +217,17 @@ export default function TrackerDetail() {
     })),
   } : null, "tracker-detail-faq-schema");
 
+  // Home › Trackers › this tracker, shown by Google in place of the bare URL.
+  useJsonLd(product ? {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Trackers", item: `${SITE_URL}/trackers` },
+      { "@type": "ListItem", position: 3, name: product.name, item: `${SITE_URL}/trackers/${product.slug}` },
+    ],
+  } : null, "breadcrumbs");
+
   if (!product) {
     return (
       <div className="ml-fade">
@@ -465,6 +476,9 @@ export default function TrackerDetail() {
                   ))}
                   <Link to="/resources/tfsa-vs-rrsp-vs-fhsa-vs-resp" style={{ color: B.redLink, fontWeight: 600, fontSize: 14, textDecoration: "none" }}>
                     📖 Which account should come first? →
+                  </Link>
+                  <Link to="/provinces" style={{ color: B.redLink, fontWeight: 600, fontSize: 14, textDecoration: "none" }}>
+                    📖 Tax brackets in your province →
                   </Link>
                   {product.extraGuide && (
                     <Link to={`/resources/${product.extraGuide.slug}`} style={{ color: B.redLink, fontWeight: 600, fontSize: 14, textDecoration: "none" }}>
