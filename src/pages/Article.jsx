@@ -4,6 +4,7 @@ import { B, RESOURCES } from "../data.js";
 import { PageHead, usePageMeta, useJsonLd, Reveal, Picture } from "../ui.jsx";
 import { articleMeta, relatedArticles, SITE_URL } from "../seo.js";
 import { CATALOG } from "../trackerPages.js";
+import { PROVINCES } from "../provinces.js";
 import { NewsletterBox } from "./Resources.jsx";
 
 // Lightweight inline-markdown renderer: supports **bold**, *italic*, and
@@ -242,6 +243,7 @@ export default function Article() {
           {blocks.slice(faqAt).map((block, i) => renderBlock(block, faqAt + i))}
           {tracker && <TrackerCta product={tracker} />}
           <RelatedGuides guides={relatedArticles(article, today)} />
+          {article.slug !== "welcome" && <ProvinceLinks />}
         </Reveal>
 
         <div className="ml-article-sidebar">
@@ -319,6 +321,26 @@ function RelatedGuides({ guides }) {
           </li>
         ))}
       </ul>
+    </nav>
+  );
+}
+
+// Every guide links to all 13 province pages: tax savings depend on where
+// you live, and these links are how Google finds and values those pages.
+function ProvinceLinks() {
+  return (
+    <nav aria-label="Province guides" style={{ marginTop: 22 }}>
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: B.gray, marginBottom: 10 }}>
+        2026 TAX BRACKETS BY PROVINCE
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {PROVINCES.map((p) => (
+          <Link key={p.slug} to={`/provinces/${p.slug}`} style={{
+            fontSize: 12.5, color: B.grayLight, border: `1px solid ${B.line}`, borderRadius: 999,
+            padding: "4px 11px", textDecoration: "none",
+          }}>{p.name}</Link>
+        ))}
+      </div>
     </nav>
   );
 }
