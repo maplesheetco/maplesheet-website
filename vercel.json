@@ -52,6 +52,15 @@
           "value": "noindex"
         }
       ]
+    },
+    {
+      "source": "/article-content/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ]
 }

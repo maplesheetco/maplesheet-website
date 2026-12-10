@@ -70,9 +70,13 @@ export function metaDescription(text, max = 158) {
 // brand suffix rather than lose the end of the name.
 const withBrand = (name) => (name.length <= 44 ? `${name} | MapleSheet Co.` : name);
 
-// Search-friendly titles for the single-account trackers, which people find
-// by searching "TFSA tracker spreadsheet" and similar. Others use their name.
+// Search-friendly titles for trackers, which people find by searching
+// "TFSA tracker spreadsheet" and similar. Trackers not listed here get one
+// built from their name by searchTitle() below.
 const TRACKER_TITLES = {
+  "tfsa-rrsp-resp-multi-brokerage": "Family TFSA, RRSP & RESP Multi-Brokerage Tracker",
+  "tfsa-rrsp-resp-margin": "TFSA + RRSP + RESP + Margin Tracker | Google Sheets",
+  "ultimate-multi-brokerage": "Ultimate Multi-Brokerage Tracker Spreadsheet — 6 Accounts",
   "tfsa-tracker": "TFSA Tracker Spreadsheet for Google Sheets | MapleSheet",
   "rrsp-tracker": "RRSP Tracker Spreadsheet for Google Sheets | MapleSheet",
   "fhsa-tracker": "FHSA Tracker Spreadsheet for Google Sheets | MapleSheet",
@@ -86,13 +90,20 @@ const TRACKER_TITLES = {
 export const PAGES_UPDATED = {
   "/": "2026-11-30",
   "/trackers": "2026-11-30",
-  trackerPages: "2026-11-30",
+  trackerPages: "2026-12-10",
   provinces: "2026-11-30",
 };
 
+// "TFSA + RRSP Tracker" -> "TFSA + RRSP Tracker Spreadsheet | Google Sheets",
+// dropping the ending when it would push the title past ~60 characters.
+function searchTitle(name) {
+  const base = name.replace(/Tracker/, "Tracker Spreadsheet");
+  return [`${base} | Google Sheets`, `${base} (Google Sheets)`, base, name].find((t) => t.length <= 60) || name;
+}
+
 export function trackerMeta(product) {
   return {
-    title: TRACKER_TITLES[product.slug] || withBrand(product.name),
+    title: TRACKER_TITLES[product.slug] || searchTitle(product.name),
     description: metaDescription(product.longDescription || product.desc),
     image: cardImage(product) || DEFAULT_OG_IMAGE,
   };
@@ -103,6 +114,9 @@ export function articleMeta(article) {
     title: withBrand(article.title),
     description: metaDescription(article.summary),
     image: article.image || DEFAULT_OG_IMAGE,
+    // `noindex: true` on an article keeps it on the site but out of Google
+    // (and out of the sitemap), e.g. the short "Welcome" post.
+    noindex: !!article.noindex,
   };
 }
 
@@ -175,7 +189,7 @@ export function buildSitemapXml(today = new Date()) {
     changefreq: "monthly",
     priority: p.tag === "Flagship" ? "0.75" : "0.7",
   }));
-  const articlePages = liveArticles(today).map((r) => ({
+  const articlePages = liveArticles(today).filter((r) => !r.noindex).map((r) => ({
     loc: `/resources/${r.slug}`,
     lastmod: r.updated || r.date,
     changefreq: "monthly",
