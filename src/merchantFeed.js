@@ -63,6 +63,9 @@ export function feedItems() {
         additionalImages: [...new Set(extra)].slice(0, 10).map(abs),
         price: `${p.price.toFixed(2)} CAD`,
         productType: productType(p),
+        // Short bullet points Google can show under the listing: the
+        // page's own feature list (Google wants 2+, each up to 150 chars).
+        highlights: (p.features || []).filter((f) => f.length <= 150).slice(0, 6),
       };
     });
 }
@@ -84,6 +87,9 @@ export function buildMerchantFeedXml() {
     // part number, so tell Google not to expect one.
     "      <g:identifier_exists>no</g:identifier_exists>",
     `      <g:product_type>${esc(it.productType)}</g:product_type>`,
+    ...(it.highlights.length >= 2
+      ? it.highlights.map((h) => `      <g:product_highlight>${esc(h)}</g:product_highlight>`)
+      : []),
     // Instant download: free "shipping" to anywhere in Canada.
     "      <g:shipping>",
     "        <g:country>CA</g:country>",

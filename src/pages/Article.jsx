@@ -7,6 +7,31 @@ import { CATALOG } from "../trackerPages.js";
 import { PROVINCES } from "../provinces.js";
 import { NewsletterBox } from "./Resources.jsx";
 
+// Who writes the guides (shown as a byline, an "About the author" box and
+// in the Article structured data). Only facts from the About page.
+const AUTHOR = {
+  name: "Lino",
+  role: "Founder of MapleSheet Co.",
+  bio: "Lino is a Canadian DIY investor based in British Columbia, who built MapleSheet's Google Sheets trackers around CRA rules for TFSA, RRSP, FHSA, RESP and taxable accounts after finding most trackers were made for American investors. Guides are for education, not personal financial advice.",
+};
+
+function AuthorBox() {
+  return (
+    <div style={{ display: "flex", gap: 14, alignItems: "flex-start", marginTop: 22, padding: 18, borderRadius: 14, background: B.black3, border: `1px solid ${B.line}` }}>
+      <img src="/logo.png" alt="" width="44" height="44" style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0 }} />
+      <div>
+        <div style={{ fontSize: 12, letterSpacing: "0.1em", color: B.redLink, fontWeight: 700, marginBottom: 4 }}>ABOUT THE AUTHOR</div>
+        <div style={{ color: B.white, fontWeight: 700, fontSize: 15 }}>{AUTHOR.name}, {AUTHOR.role}</div>
+        <p style={{ color: B.grayLight, fontSize: 13.5, lineHeight: 1.65, margin: "6px 0 8px" }}>{AUTHOR.bio}</p>
+        <Link to="/about" style={{ color: B.redLink, fontWeight: 600, fontSize: 13.5, textDecoration: "none" }}>Read Lino's story →</Link>
+      </div>
+    </div>
+  );
+}
+
+// Links that can earn MapleSheet a referral benefit.
+const REFERRAL_LINK = /wealthsimple\.com\/invite|questrade\.com/i;
+
 // Lightweight inline-markdown renderer: supports **bold**, *italic*, and
 // [text](url) links inside a plain paragraph string. Anything else is left
 // as-is. This keeps article bodies as simple JS string arrays in data.js
@@ -31,8 +56,11 @@ function renderInline(text, keyPrefix) {
           </Link>
         );
       }
+      // Referral links (Wealthsimple invite, Questrade) are marked
+      // "sponsored", as Google's link rules ask for paid/referral links.
+      const rel = REFERRAL_LINK.test(href) ? "sponsored noopener noreferrer" : "noreferrer";
       return (
-        <a key={key} href={href} target="_blank" rel="noreferrer" style={{ color: B.red, fontWeight: 600 }}>
+        <a key={key} href={href} target="_blank" rel={rel} style={{ color: B.red, fontWeight: 600 }}>
           {linkMatch[1]}
         </a>
       );
@@ -129,6 +157,30 @@ function renderBlock(block, i) {
   );
 }
 
+// A guide's full text (`body` + `faq`). In the browser build these aren't
+// in data.js (see articleContentSplit in vite.config.js): the guide's own
+// HTML carries them in window.__ARTICLE_CONTENT__ (added by
+// scripts/prerender-meta.mjs), and when a reader clicks through from another
+// page they're fetched from /article-content/<slug>.json. In the build-time
+// renderer and in `npm run dev`, data.js still has them.
+function useArticleContent(article) {
+  const fromData = article && (article.body || article.faq) ? { slug: article.slug, body: article.body, faq: article.faq } : null;
+  const fromPage = typeof window !== "undefined" && article && window.__ARTICLE_CONTENT__?.slug === article.slug
+    ? window.__ARTICLE_CONTENT__ : null;
+  const [loaded, setLoaded] = React.useState(null);
+  const ready = fromData || fromPage || (loaded?.slug === article?.slug ? loaded : null);
+  React.useEffect(() => {
+    if (!article || ready) return;
+    let cancelled = false;
+    fetch(`/article-content/${article.slug}.json`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (!cancelled && data) setLoaded(data); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [article?.slug, !!ready]);
+  return ready;
+}
+
 export default function Article() {
   const { slug } = useParams();
   // Same auto-publish gate as the Resources index: a slug only resolves once
@@ -137,6 +189,9 @@ export default function Article() {
   const article = RESOURCES.find(
     (r) => r.type === "article" && r.slug === slug && r.live !== false && new Date(r.date) <= today
   );
+
+  const content = useArticleContent(article);
+  const faq = content?.faq;
 
   usePageMeta(article ? articleMeta(article) : {
     title: "Guide not found | MapleSheet Co.",
@@ -155,7 +210,15 @@ export default function Article() {
     image: article.image ? `https://www.maplesheet.ca${article.image}` : undefined,
     datePublished: article.date,
     dateModified: article.updated || article.date,
-    author: { "@type": "Organization", name: "MapleSheet Co.", url: "https://www.maplesheet.ca" },
+    // A named person behind the guide: Google looks for real, accountable
+    // authors on money topics. Bio is shown in <AuthorBox> below.
+    author: {
+      "@type": "Person",
+      name: AUTHOR.name,
+      jobTitle: AUTHOR.role,
+      url: `${SITE_URL}/about`,
+      worksFor: { "@type": "Organization", name: "MapleSheet Co.", url: SITE_URL },
+    },
     publisher: {
       "@type": "Organization",
       name: "MapleSheet Co.",
@@ -177,10 +240,10 @@ export default function Article() {
   // Optional `faq` field: [question, answer] pairs, shown at the end of the
   // guide and marked up as FAQPage. Answers are plain text and must say the
   // same thing as the guide itself.
-  useJsonLd(article?.faq?.length ? {
+  useJsonLd(article && faq?.length ? {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: article.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+    mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
   } : null, "article-faq");
 
   if (!article) {
@@ -198,7 +261,7 @@ export default function Article() {
   // its topic, shown as a call-to-action box at the end of the guide.
   const tracker = article.tracker ? CATALOG.find((p) => p.slug === article.tracker) : null;
 
-  const raw = article.body || article.summary;
+  const raw = content?.body || article.summary;
   const blocks = Array.isArray(raw) ? raw : [raw];
   // The FAQ goes before the closing "---" + disclaimer, if the guide has one.
   const lastRule = blocks.lastIndexOf("---");
@@ -230,7 +293,7 @@ export default function Article() {
           padding: "clamp(22px, 4vw, 32px)", marginBottom: 18,
         }}>
           <div style={{ fontSize: 12, color: B.gray, marginBottom: 8 }}>
-            📝 Article · {article.date}{article.updated ? ` · Updated ${article.updated}` : ""}
+            📝 By <Link to="/about" style={{ color: B.grayLight, fontWeight: 600 }}>{AUTHOR.name}</Link>, {AUTHOR.role} · {article.date}{article.updated ? ` · Updated ${article.updated}` : ""}
           </div>
           {article.image && (
             <Picture eager src={article.image} alt={article.title} style={{
@@ -239,9 +302,10 @@ export default function Article() {
             }} />
           )}
           {blocks.slice(0, faqAt).map((block, i) => renderBlock(block, i))}
-          {article.faq?.length > 0 && <ArticleFaq faq={article.faq} />}
+          {faq?.length > 0 && <ArticleFaq faq={faq} />}
           {blocks.slice(faqAt).map((block, i) => renderBlock(block, faqAt + i))}
           {tracker && <TrackerCta product={tracker} />}
+          <AuthorBox />
           <RelatedGuides guides={relatedArticles(article, today)} />
           {article.slug !== "welcome" && <ProvinceLinks />}
         </Reveal>

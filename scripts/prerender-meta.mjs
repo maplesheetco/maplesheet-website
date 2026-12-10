@@ -68,10 +68,20 @@ function render(path, { title, description, image = DEFAULT_OG_IMAGE, noindex = 
 // Keeps "</script>" inside a JSON value from closing the tag early.
 const jsonForScript = (data) => JSON.stringify(data).replace(/</g, "\\u003c");
 
+// Guides' full text, by URL. The browser's copy of data.js leaves it out
+// (see vite.config.js), so each guide's page carries its own text for the
+// page to pick up when it starts (window.__ARTICLE_CONTENT__ in Article.jsx).
+const articleContent = new Map(allArticles().map((a) => [
+  `/resources/${a.slug}`, { slug: a.slug, body: a.body ?? null, faq: a.faq ?? null },
+]));
+
 async function withContent(path, html) {
   const { html: body, jsonLd } = await renderApp(path);
-  const scripts = jsonLd.map(([id, data]) =>
+  let scripts = jsonLd.map(([id, data]) =>
     `    <script type="application/ld+json" data-jsonld-id="${escape(id)}">${jsonForScript(data)}</script>\n`).join("");
+  if (articleContent.has(path)) {
+    scripts += `    <script>window.__ARTICLE_CONTENT__=${jsonForScript(articleContent.get(path))}</script>\n`;
+  }
   if (!html.includes('<div id="root"></div>')) throw new Error("prerender-meta: couldn't find <div id=\"root\"></div> in dist/index.html");
   return html
     .replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)

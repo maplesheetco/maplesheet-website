@@ -600,9 +600,9 @@ export function Footer() {
         </FootCol>
 
         <FootCol heading="Recommended">
-          <a href="https://wealthsimple.com/invite/R7ENSA" target="_blank" rel="noreferrer" style={FOOT_LINK_STYLE}>Wealthsimple ↗</a>
+          <a href="https://wealthsimple.com/invite/R7ENSA" target="_blank" rel="sponsored noopener noreferrer" style={FOOT_LINK_STYLE}>Wealthsimple ↗</a>
           <div>
-            <a href="https://www.questrade.com" target="_blank" rel="noreferrer" style={FOOT_LINK_STYLE}>Questrade ↗</a>
+            <a href="https://www.questrade.com" target="_blank" rel="sponsored noopener noreferrer" style={FOOT_LINK_STYLE}>Questrade ↗</a>
             <div style={{ fontSize: 11.5, color: B.gray, marginTop: 2 }}>code: 786314335499127</div>
           </div>
           <p style={{ margin: "8px 0 0", fontSize: 11, color: B.gray, lineHeight: 1.5, maxWidth: 190 }}>
