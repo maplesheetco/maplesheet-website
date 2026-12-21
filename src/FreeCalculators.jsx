@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from "recharts";
 import { B } from "./data.js";
 import { trackCalculatorToolUsed } from "./analytics.js";
@@ -77,9 +77,11 @@ const fmt2 = (n) => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-CA
 /* ────────────────────────────────────────────────────────────────
    TFSA Contribution Room Calculator
    Real CRA annual dollar limits, 2009 (the account's first year) through
-   2026 — verified against the CRA's own published figures, and the
-   $109,000 cumulative-since-2009 total matches the figure already cited
-   elsewhere on this site (Resources articles + product FAQ).
+   2027 — verified against the CRA's own published figures ($109,000
+   cumulative-since-2009 in 2026, $116,500 in 2027). The calculator's year
+   follows the visitor's clock, capped at the newest year in this table, so
+   it moves to 2027 by itself on January 1. Add each new year's limit here
+   once the CRA announces it (usually late November).
    ──────────────────────────────────────────────────────────────── */
 const TFSA_ANNUAL_LIMITS = {
   2009: 5000, 2010: 5000, 2011: 5000, 2012: 5000,
@@ -89,13 +91,25 @@ const TFSA_ANNUAL_LIMITS = {
   2019: 6000, 2020: 6000, 2021: 6000, 2022: 6000,
   2023: 6500,
   2024: 7000, 2025: 7000, 2026: 7000,
+  2027: 7500,
 };
-const CURRENT_YEAR = 2026;
+const LATEST_LIMIT_YEAR = Math.max(...Object.keys(TFSA_ANNUAL_LIMITS).map(Number));
+// Year baked into the prerendered HTML; the browser swaps in its own year
+// after hydration (see useTfsaYear) so a cached page never shows a stale year.
+const BUILD_YEAR = Math.min(new Date().getFullYear(), LATEST_LIMIT_YEAR);
 const TFSA_START_YEAR = 2009;
 
-function cumulativeLimitSince(startYear) {
+function useTfsaYear() {
+  const [year, setYear] = useState(BUILD_YEAR);
+  useEffect(() => {
+    setYear(Math.min(new Date().getFullYear(), LATEST_LIMIT_YEAR));
+  }, []);
+  return year;
+}
+
+function cumulativeLimitSince(startYear, currentYear) {
   let total = 0;
-  for (let y = Math.max(startYear, TFSA_START_YEAR); y <= CURRENT_YEAR; y++) {
+  for (let y = Math.max(startYear, TFSA_START_YEAR); y <= currentYear; y++) {
     total += TFSA_ANNUAL_LIMITS[y] || 0;
   }
   return total;
@@ -120,10 +134,11 @@ export function TfsaRoomCalculator() {
   const [priorWithdrawals, setPriorWithdrawals] = useState(0);
   const [thisYearWithdrawals, setThisYearWithdrawals] = useState(0);
   const markUsed = useFirstUseTracker("tfsa_room");
+  const CURRENT_YEAR = useTfsaYear();
 
   const withTrack = (setter) => (v) => { markUsed(); setter(v); };
   const eligibleFrom = Math.max(TFSA_START_YEAR, birthYear + 18);
-  const cumulativeLimit = eligibleFrom <= CURRENT_YEAR ? cumulativeLimitSince(eligibleFrom) : 0;
+  const cumulativeLimit = eligibleFrom <= CURRENT_YEAR ? cumulativeLimitSince(eligibleFrom, CURRENT_YEAR) : 0;
   const room = Math.max(0, cumulativeLimit - contributed + priorWithdrawals);
   const usedPct = cumulativeLimit > 0 ? Math.min(100, (contributed / cumulativeLimit) * 100) : 0;
 

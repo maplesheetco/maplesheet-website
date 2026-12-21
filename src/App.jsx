@@ -217,6 +217,71 @@ function HeroBackground({ textRef }) {
   );
 }
 
+// ─── Year-end key dates ────────────────────────────────────────────
+// Seasonal strip for people deciding what to invest in and how to track
+// it around the new year. Hides itself after the RRSP deadline passes
+// (checked on the visitor's clock, so no redeploy is needed). Refresh the
+// dates and amounts each December once the CRA publishes the new limits.
+const YEAR_END_HIDE_AFTER = "2027-03-02T00:00:00-08:00";
+const YEAR_END_DATES = [
+  {
+    when: "Dec 31, 2026",
+    title: "Last day for 2026 FHSA contributions",
+    body: "FHSA room runs by calendar year. A January contribution can't be deducted on your 2026 return. Tax-loss trades must also settle by Dec 31 (trade by Dec 30).",
+    guide: ["/resources/fhsa-contribution-deadline-december-31", "FHSA deadline guide"],
+    tracker: ["/trackers/fhsa-tracker", "FHSA Tracker"],
+  },
+  {
+    when: "Jan 1, 2027",
+    title: "New TFSA room: $7,500",
+    body: "The 2027 limit is $7,500 (up from $7,000), bringing total room since 2009 to $116,500. Anything you withdrew in 2026 comes back too.",
+    guide: ["/resources/tfsa-contribution-room-2026", "TFSA room guide"],
+    tracker: ["/trackers/tfsa-tracker", "TFSA Tracker"],
+  },
+  {
+    when: "Mar 1, 2027",
+    title: "RRSP deadline for your 2026 taxes",
+    body: "Contributions up to March 1 can count for 2026 (2026 limit $33,810, 2027 limit $35,390). Your own limit is on your Notice of Assessment.",
+    guide: ["/resources/rrsp-deduction-limit-vs-contribution-room", "RRSP limit guide"],
+    tracker: ["/trackers/rrsp-tracker", "RRSP Tracker"],
+  },
+];
+
+function YearEndDates() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (Date.now() > Date.parse(YEAR_END_HIDE_AFTER)) setHidden(true);
+  }, []);
+  if (hidden) return null;
+  return (
+    <Reveal as="section" style={{ maxWidth: 1100, margin: "0 auto", padding: "56px 24px 8px" }}>
+      <h2 style={{ fontSize: "clamp(24px, 4vw, 34px)", fontWeight: 800, margin: "0 0 6px", letterSpacing: "-0.02em", color: B.white, textAlign: "center" }}>
+        Investing at year-end? <RedWord>Know these 3 dates</RedWord>
+      </h2>
+      <p style={{ color: B.grayLight, fontSize: 14.5, textAlign: "center", margin: "0 auto 28px", maxWidth: 640 }}>
+        Whatever you're buying for the new year, the account rules decide how much you can put in and when. Here's what's coming up.
+      </p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
+        {YEAR_END_DATES.map((d) => (
+          <div key={d.when} style={{ background: B.black2, border: `1px solid ${B.line}`, borderRadius: 16, padding: "20px 20px 18px", display: "flex", flexDirection: "column" }}>
+            <div style={{ fontSize: 12, letterSpacing: "0.1em", color: B.yellow, fontWeight: 700, marginBottom: 6 }}>{d.when.toUpperCase()}</div>
+            <h3 style={{ fontSize: 18, fontWeight: 800, color: B.white, margin: "0 0 8px" }}>{d.title}</h3>
+            <p style={{ fontSize: 14, color: B.grayLight, lineHeight: 1.6, margin: "0 0 14px", flex: 1 }}>{d.body}</p>
+            <div style={{ display: "flex", gap: "8px 16px", flexWrap: "wrap", fontSize: 13.5, fontWeight: 600 }}>
+              <Link to={d.guide[0]} style={{ color: B.redLink, textDecoration: "none" }}>📖 {d.guide[1]} →</Link>
+              <Link to={d.tracker[0]} style={{ color: B.white, textDecoration: "none" }}>Track it: {d.tracker[1]} →</Link>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p style={{ fontSize: 13.5, color: B.gray, textAlign: "center", margin: "18px 0 0" }}>
+        Have more than one account? <Link to="/trackers" style={{ color: B.redLink, fontWeight: 600, textDecoration: "none" }}>Find the tracker that covers them all in 2 questions →</Link>
+        <br />General information only, not tax advice. Check your own limits in CRA My Account.
+      </p>
+    </Reveal>
+  );
+}
+
 function Home() {
   usePageMeta(STATIC_META["/"]);
   // Flagships first: each gets its own full-width row above the grid.
@@ -273,7 +338,7 @@ function Home() {
               padding: "15px 30px", borderRadius: 10, border: `1.5px solid ${B.line}`,
             }}>Try the free calculator</Link>
           </div>
-          <PromoBanner as="div" prefix="Launch offer: " style={{ marginTop: 24, marginBottom: 40 }} />
+          <PromoBanner as="div" prefix="Year-end offer: " style={{ marginTop: 24, marginBottom: 40 }} />
         </div>
         <div ref={heroGalleryRef} style={{ position: "relative", zIndex: 1 }}>
           <ProductGallery slides={GALLERY_SLIDES} />
@@ -295,6 +360,8 @@ function Home() {
           <span>✓ One-time purchase — yours forever</span>
         </div>
       </Reveal>
+
+      <YearEndDates />
 
       {/* Why 10 years matters */}
       <Reveal as="section" style={{ maxWidth: 1100, margin: "0 auto", padding: "56px 24px" }}>
