@@ -8,7 +8,7 @@ import { SITE_URL, NOT_FOUND_META } from "../seo.js";
 import {
   PROVINCES, TAX_YEAR, NEXT_YEAR, FEDERAL_BRACKETS, FEDERAL_BRACKETS_NEXT, SAMPLE_INCOMES, RRSP_EXAMPLE,
   combinedRate, marginalBands, hasBands, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
-  HUB_INCOMES, topRateFrom, hubFaqs, DIVIDENDS, takeHome, payMarginal,
+  HUB_INCOMES, topRateFrom, hubFaqs, DIVIDENDS, takeHome, payMarginal, CALC_SLUG, CALC_META, PAY,
 } from "../provinces.js";
 
 // The /provinces hub and one guide per province/territory. Content lives in
@@ -364,6 +364,9 @@ export function ProvincesHub() {
           <h2 style={h2}>Free take-home pay calculator: compare provinces</h2>
           <p style={para}>Type your salary, then use the dropdown at the top of each column to pick a province or territory. The deductions update right away, so you can see how much income tax, CPP or QPP and EI comes off your pay in each, and what you take home. For example, at $50,000 the difference between British Columbia, Alberta and Ontario is a few hundred dollars a year; between Nunavut and Nova Scotia it's over $3,000.</p>
           <PayCalculator />
+          <p style={{ ...para, marginTop: 14 }}>
+            <Link to={`/provinces/${CALC_SLUG}`} style={{ color: B.redLink, fontWeight: 600 }}>Open the take-home pay calculator on its own page →</Link>
+          </p>
         </section>
 
         <Reveal as="section" id="save">
@@ -461,6 +464,46 @@ export function ProvincesHub() {
           <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>
             Rates checked against the CRA in December {TAX_YEAR}. Combined rates and savings are MapleSheet's own estimates from those official rates. General education only, not tax advice. Confirm your own figures with the CRA, Revenu Québec or a tax professional. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.
           </p>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// /provinces/take-home-pay-calculator: the calculator on its own page.
+export function TakeHomeCalculatorPage() {
+  usePageMeta(CALC_META);
+  const crumbs = [["Home", "/"], ["Canadian Tax Guide", "/provinces"], ["Take-home pay calculator", `/provinces/${CALC_SLUG}`]];
+  useJsonLd(breadcrumbLd(crumbs), "breadcrumbs");
+  const pay = PROVINCES.map((p) => [p, takeHome(p, 50000)]).sort((a, b) => b[1].takeHome - a[1].takeHome);
+  const on = provinceBySlug("ontario"), qc = provinceBySlug("quebec");
+  const n = (x) => "$" + x.toLocaleString("en-CA");
+  const faqs = [
+    [`How is take-home pay calculated in Canada for ${TAX_YEAR}?`, `Start with your salary, then subtract federal income tax, provincial or territorial income tax, CPP contributions (QPP in Quebec) and EI premiums (plus QPIP in Quebec). For ${TAX_YEAR}, CPP is ${PAY.cpp.rate}% of earnings between ${n(PAY.cpp.exempt)} and ${n(PAY.cpp.ympe)}, plus ${PAY.cpp.rate2}% from there up to ${n(PAY.cpp.yampe)}, and EI is ${PAY.ei.rate}% of earnings up to ${n(PAY.ei.max)}.`],
+    ["Which province has the highest take-home pay on $50,000?", `For ${TAX_YEAR}, ${pay[0][0].name} leaves the most (about ${money(pay[0][1].takeHome)}) and ${pay[pay.length - 1][0].name} the least (about ${money(pay[pay.length - 1][1].takeHome)}).`],
+    ["Why is Ontario different?", `Ontario adds a surtax on higher provincial tax and the Ontario Health Premium (up to $900 a year), and both are included here. At $50,000 an Ontario worker takes home about ${money(takeHome(on, 50000).takeHome)}.`],
+    ["Why is Quebec different?", `Quebec workers pay QPP instead of CPP (${PAY.qpp.rate}% instead of ${PAY.cpp.rate}%), a lower EI rate plus QPIP premiums, and Quebec income tax filed with Revenu Québec, while their federal tax is cut by the 16.5% Quebec abatement. At $50,000 a Quebec worker takes home about ${money(takeHome(qc, 50000).takeHome)}.`],
+    ["Does an RRSP contribution change my take-home pay?", "It usually doesn't change your paycheque, unless your employer lowers the tax taken at source. It lowers the income tax you owe for the year, so you get the difference back as a refund. The Canadian Tax Guide shows how much each $1,000 saves in your province."],
+  ];
+  useJsonLd(faqLd(faqs), "calc-faq");
+  return (
+    <div className="ml-fade">
+      <ProvStyles />
+      <Breadcrumbs items={[["Home", "/"], ["Canadian Tax Guide", "/provinces"], ["Take-home pay calculator"]]} />
+      <PageHead kicker={`FREE CALCULATOR · ${TAX_YEAR}`} title={<>Take-home pay calculator <RedWord>by province</RedWord></>}
+        sub="Enter your yearly salary and compare up to 3 provinces or territories side by side: federal and provincial income tax, CPP or QPP, EI, and what you actually take home. Every number follows the CRA's official formulas." />
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <section style={{ marginTop: 8 }}>
+          <PayCalculator />
+        </section>
+        <section>
+          <h2 style={h2}>Take-home pay questions</h2>
+          <Faqs faqs={faqs} />
+        </section>
+        <section>
+          <h2 style={h2}>Keep your take-home pay working</h2>
+          <p style={para}>Once you know what you take home, the next step is putting some of it in the right account. The <Link to="/provinces" style={{ color: B.redLink, fontWeight: 600 }}>Canadian Tax Guide</Link> shows how much an RRSP or FHSA saves in each province, and every <Link to="/trackers" style={{ color: B.redLink, fontWeight: 600 }}>MapleSheet tracker</Link> keeps your contribution room and holdings in one Google Sheet.</p>
+          <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>General education only, not tax advice. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.</p>
         </section>
       </div>
     </div>
