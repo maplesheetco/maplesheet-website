@@ -128,7 +128,7 @@ export function isLiveArticle(r, today = new Date()) {
 
 // Non-guide pages an article's `related` list can point to by path.
 const RELATED_PAGES = {
-  "/provinces": "Tax brackets by province and territory (2026)",
+  "/provinces": "Canadian tax guide by province (2026 & 2027)",
   "/tools": "Free TFSA, RRSP and RESP calculators",
 };
 const TOPICS = ["tfsa", "rrsp", "fhsa", "resp", "acb", "spousal", "invest"];

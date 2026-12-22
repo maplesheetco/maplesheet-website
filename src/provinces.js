@@ -461,7 +461,51 @@ export function provinceFaqs(p) {
   return [...auto, ...p.faqs];
 }
 
+// The /provinces hub: "Tax & Investing Guide for Every Province". The
+// visible heading lives in src/pages/Provinces.jsx (HUB_HEADING); the Google
+// title is here. Lino may still change either wording.
 export const PROVINCES_HUB_META = {
-  title: `Tax Brackets by Province ${TAX_YEAR} & ${NEXT_YEAR} | MapleSheet`,
-  description: `${TAX_YEAR} and ${NEXT_YEAR} tax brackets and combined marginal rates for all 13 provinces and territories, what an RRSP saves you in each, and how to set your province in your tracker.`,
+  title: `Canadian Tax Brackets by Province: ${TAX_YEAR} & ${NEXT_YEAR} | MapleSheet`,
+  description: `Compare ${TAX_YEAR} & ${NEXT_YEAR} tax brackets in all 13 provinces and territories, your combined rate, what an RRSP or FHSA saves, and how capital gains and dividends are taxed.`,
 };
+
+// Incomes used in the hub's "what you'd pay on your next dollar" table.
+export const HUB_INCOMES = [60000, 100000, 150000];
+
+// Taxable income at which the top combined rate starts (both the federal
+// and the provincial top brackets reached).
+export function topRateFrom(p, year = TAX_YEAR) {
+  const fed = year === NEXT_YEAR ? FEDERAL_BRACKETS_NEXT : FEDERAL_BRACKETS;
+  const prov = year === NEXT_YEAR && p.next ? p.next.brackets : p.brackets;
+  return Math.max(fed[fed.length - 2][0], prov[prov.length - 2][0]);
+}
+
+// Federal dividend gross-up and credit, unchanged since 2018/2019 and the
+// same for 2026 and 2027 (TaxTips.ca, CRA). Provinces add their own credit.
+export const DIVIDENDS = {
+  eligible: { grossUp: 38, fedCredit: 15.0198 },
+  nonEligible: { grossUp: 15, fedCredit: 9.0301 },
+};
+
+// Questions on the hub (shown, and marked up as FAQPage). Worked out from
+// the same data as the tables so they can't disagree.
+export function hubFaqs() {
+  const byTop = [...PROVINCES].sort((a, b) => topRate(a) - topRate(b));
+  const low = byTop[0], high = byTop[byTop.length - 1];
+  const r = (p) => `${Number(topRate(p).toFixed(2))}%`;
+  const half = (p) => `${Number((topRate(p) / 2).toFixed(2))}%`;
+  return [
+    ["Which province has the lowest income tax in Canada?",
+      `${low.name}. Its ${TAX_YEAR} rates start at ${low.brackets[0][1]}% and its top combined rate (federal plus ${low.kind === "territory" ? "territorial" : "provincial"}) is ${r(low)}, the lowest in the country. Among the provinces, ${byTop.find((p) => p.kind === "province").name} has the lowest top rate, at ${r(byTop.find((p) => p.kind === "province"))}.`],
+    ["Which province has the highest income tax rate?",
+      `${high.name}, with a top combined rate of ${r(high)} for ${TAX_YEAR}. It applies above ${money(topRateFrom(high))} of taxable income.`],
+    ["Are TFSA, RRSP and FHSA limits different in each province?",
+      `No. The CRA sets them for all of Canada: TFSA room is $7,000 for ${TAX_YEAR} and $7,500 for ${NEXT_YEAR}, the RRSP limit is $33,810 for ${TAX_YEAR}, and the FHSA allows $8,000 a year up to $40,000. What changes by province is the tax rate, which decides how much an RRSP or FHSA deduction gives back.`],
+    ["Which year's brackets apply to an RRSP contribution made in early " + NEXT_YEAR + "?",
+      `Contributions made in the first 60 days of ${NEXT_YEAR} can be deducted on your ${TAX_YEAR} return, so they save tax at your ${TAX_YEAR} rate. Contributions made later in ${NEXT_YEAR} go on your ${NEXT_YEAR} return and use the ${NEXT_YEAR} brackets.`],
+    ["How are capital gains taxed in Canada in " + TAX_YEAR + "?",
+      `Half of a capital gain is added to your taxable income, so you pay half your marginal rate on it. The planned increase to two-thirds was cancelled in March 2025. The top rate on capital gains runs from ${half(low)} in ${low.name} to ${half(high)} in ${high.name}. Gains inside a TFSA, RRSP or FHSA aren't taxed when you sell.`],
+    ["How are Canadian dividends taxed?",
+      `Eligible dividends from Canadian companies are grossed up by ${DIVIDENDS.eligible.grossUp}% and then earn a federal dividend tax credit of ${DIVIDENDS.eligible.fedCredit}% of the grossed-up amount, plus a provincial credit that differs in each province. That makes them taxed at a lower rate than salary or interest, and in some provinces the rate is close to zero or even negative at lower incomes. Foreign dividends, such as US dividends, get no credit and are taxed at your full rate.`],
+  ];
+}
