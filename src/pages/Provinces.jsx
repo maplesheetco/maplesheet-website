@@ -7,7 +7,7 @@ import { PageHead, RedWord, usePageMeta, useJsonLd, Reveal } from "../ui.jsx";
 import { SITE_URL, NOT_FOUND_META } from "../seo.js";
 import {
   PROVINCES, TAX_YEAR, NEXT_YEAR, FEDERAL_BRACKETS, FEDERAL_BRACKETS_NEXT, SAMPLE_INCOMES, RRSP_EXAMPLE,
-  combinedRate, marginalBands, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
+  combinedRate, marginalBands, hasBands, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
 } from "../provinces.js";
 
 // The /provinces hub and one guide per province/territory. Content lives in
@@ -299,7 +299,7 @@ export function ProvincePage() {
           </section>
         )}
 
-        {p.next && (
+        {p.next && hasBands(p) && (
           <section>
             <h2 style={h2}>{p.name} marginal tax rates, {TAX_YEAR} and {NEXT_YEAR}</h2>
             <p style={para}>Your marginal rate is the federal plus {level} tax on your next dollar of ordinary income (salary, interest, RRSP withdrawals). It's also the rate an RRSP or FHSA deduction saves you. Every band, including the lines where only the federal brackets change:</p>

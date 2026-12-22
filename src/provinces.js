@@ -65,6 +65,10 @@ export function topRate(p) {
   return Math.round((fed + prov) * 100) / 100;
 }
 
+// Ontario (surtax) and Quebec (abatement, own return) don't fit the simple
+// band maths, so their pages skip the full band table.
+export const hasBands = (p) => !p.surtax && !p.quebec;
+
 // Every combined marginal rate band for one year: [from, to, rate %].
 // Unlike combinedRate() this includes the federal basic-personal-amount
 // phase-out (and a province's own, e.g. Manitoba), so it matches published
@@ -79,17 +83,21 @@ export function marginalBands(p, year = TAX_YEAR) {
   const phaseFrom = fed[2][0], phaseTo = fed[3][0];
   const r2 = (n) => Math.round(n * 100) / 100; // published tables round each part
   const fedPhase = r2((14 * (bpaMax - bpaMin)) / (phaseTo - phaseFrom));
+  const terrPhase = p.bpaFollowsFederal ? r2((p.bpaFollowsFederal * (bpaMax - bpaMin)) / (phaseTo - phaseFrom)) : 0;
   const po = p.bpaPhaseOut;
   const provPhase = po ? r2((po.rate * po.amount) / (po.to - po.from)) : 0;
   const cuts = new Set([0, ...fed.map(([u]) => u), ...prov.map(([u]) => u)]);
   if (po) { cuts.add(po.from); cuts.add(po.to); }
-  const points = [...cuts].filter((n) => n !== Infinity).sort((a, b) => a - b);
+  // Drop 1-dollar slivers where a provincial line sits a dollar off a
+  // federal one (Nunavut's $181,439 vs $181,440).
+  const points = [...cuts].filter((n) => n !== Infinity).sort((a, b) => a - b)
+    .filter((n, i, a) => i === a.length - 1 || a[i + 1] - n > 1);
   const bands = [];
   points.forEach((from, i) => {
     const to = points[i + 1] ?? Infinity;
     const x = to === Infinity ? from + 1 : (from + to) / 2;
     let r = rateAt(fed, x) + rateAt(prov, x);
-    if (x > phaseFrom && x < phaseTo) r += fedPhase;
+    if (x > phaseFrom && x < phaseTo) r += fedPhase + terrPhase;
     if (po && x > po.from && x < po.to) r += provPhase;
     r = Math.round(r * 100) / 100;
     const last = bands[bands.length - 1];
@@ -140,6 +148,11 @@ export const PROVINCES = [
       { h: "No provincial RESP grant", body: "Alberta's old RESP grant (ACES) ended in 2015. Alberta families get the federal CESG (20% on the first $2,500 a year per child) and, for lower incomes, the Canada Learning Bond." },
     ],
     picks: [TFSA_RRSP, RRSP, FHSA],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1.
+    next: {
+      brackets: [[62424, 8], [157344, 10], [188813, 12], [251750, 13], [377625, 14], [Infinity, 15]],
+      note: "Alberta's 2027 rates stay at 8% to 15%. Its brackets rise 2.0% (Alberta caps indexing at 2%), so the 8% bracket now covers the first $62,424. The federal brackets rise a bit more, 2.6%.",
+    },
     faqs: [
       ["What is the lowest tax rate in Alberta for 2026?", "8%, on the first $61,200 of taxable income. Federal tax of 14% applies on top of it, for a combined 22% on that first slice of income above the basic personal amounts."],
       ["Is an RRSP worth it in Alberta?", "It depends on your rate now versus your expected rate in retirement. At $80,000 of income in Alberta your combined marginal rate is about 30.5%, so a $5,000 RRSP contribution saves roughly $1,525 this year."],
@@ -199,6 +212,11 @@ export const PROVINCES = [
       { h: "Where an RRSP pays off most", body: "If your taxable income is between about $95,000 and $120,000, each $1,000 you deduct saves about $310 to $430, depending on where you sit. That's the sweet spot to bring income down with RRSP or FHSA contributions." },
     ],
     picks: [RRSP, RRSP_FHSA, ULTIMATE],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1.
+    next: {
+      brackets: [[55023, 5.05], [110049, 9.15], [150000, 11.16], [220000, 12.16], [Infinity, 13.16]],
+      note: "Ontario's rates stay the same for 2027. The first two brackets rise 2.1% for inflation, to $55,023 and $110,049, but the $150,000 and $220,000 lines are never indexed and stay put. The surtax and the Ontario Health Premium still apply on top.",
+    },
     faqs: [
       ["What is the top tax rate in Ontario for 2026?", "53.53% combined: 33% federal plus 20.53% Ontario (the 13.16% top rate with the 56% surtax on top). It applies to taxable income over $258,482."],
       ["Does the Ontario surtax make RRSP refunds bigger?", "Yes. In the surtax range each dollar you deduct also saves surtax, so the refund is bigger than the bracket rate alone suggests."],
@@ -215,6 +233,11 @@ export const PROVINCES = [
       { h: "RRSP withdrawals are withheld differently", body: "When you take money out of an RRSP in Quebec, the federal withholding is lower than in the rest of Canada, and Quebec withholds its own provincial tax on top. Your tracker's notes flag this, and the real tax is settled when you file both returns." },
     ],
     picks: [RESP, FAMILY, RRSP],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1 (QC: Finances Québec, Dec 10 2026).
+    next: {
+      brackets: [[56055, 14], [112105, 19], [136410, 24], [Infinity, 25.75]],
+      note: "Quebec's rates stay at 14%, 19%, 24% and 25.75% for 2027. Finances Québec raised the brackets 3.15% for inflation (announced December 10, 2026), more than the 2.6% federal increase. The 16.5% federal abatement still applies.",
+    },
     faqs: [
       ["Why is Quebec tax different?", "Quebec runs its own income tax system. Residents file a provincial return (TP-1) with Revenu Québec as well as the federal return, and their federal tax is cut by a 16.5% abatement."],
       ["Do Quebec RESPs get more grant money?", "Yes. On top of the federal CESG, the QESI adds 10% of contributions (up to $250 a year per child, more for lower incomes), up to $3,600 per child."],
@@ -230,6 +253,11 @@ export const PROVINCES = [
       { h: "No provincial RESP grant", body: "New Brunswick doesn't add its own RESP grant, so RESPs here collect the federal CESG (and the Canada Learning Bond for lower incomes)." },
     ],
     picks: [RRSP, TFSA_RRSP, RRSP_FHSA],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1.
+    next: {
+      brackets: [[53693, 9.4], [107388, 14], [198902, 16], [Infinity, 19.5]],
+      note: "New Brunswick's rates stay at 9.4%, 14%, 16% and 19.5% for 2027. The brackets rise 2.6% for inflation, the same as the federal ones.",
+    },
     faqs: [
       ["What are New Brunswick's tax brackets for 2026?", "9.4% up to $52,333, 14% up to $104,666, 16% up to $193,861, and 19.5% above that."],
       ["How much does an RRSP save in New Brunswick?", "At $80,000 of taxable income the combined marginal rate is about 34.5%, so a $5,000 RRSP contribution saves roughly $1,725."],
@@ -245,6 +273,11 @@ export const PROVINCES = [
       { h: "One of Canada's highest top rates", body: "Nova Scotia's 21% top rate gives a 54% combined top rate, second only to Newfoundland and Labrador." },
     ],
     picks: [RRSP, RRSP_FHSA, FHSA],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1.
+    next: {
+      brackets: [[32080, 8.79], [64160, 14.95], [100827, 16.67], [162624, 17.5], [Infinity, 21]],
+      note: "Nova Scotia's rates stay the same for 2027, and its brackets rise 3.5% for inflation, one of the bigger increases in Canada. The first bracket now ends at $32,080.",
+    },
     faqs: [
       ["What is the top tax rate in Nova Scotia?", "54% combined for 2026: 33% federal plus 21% Nova Scotia, on taxable income over $258,482."],
       ["Are Nova Scotia tax brackets indexed now?", "Yes. Starting in 2026, Nova Scotia raises its brackets with inflation each year (1.6% for 2026)."],
@@ -252,7 +285,7 @@ export const PROVINCES = [
   },
   {
     slug: "prince-edward-island", name: "Prince Edward Island", code: "PE", kind: "province",
-    brackets: [[33928, 9.5], [65820, 13.47], [106890, 16.6], [142250, 17.62], [200000, 19], [Infinity, 20]],
+    brackets: [[33928, 9.5], [65820, 13.47], [106890, 16.6], [142520, 17.62], [200000, 19], [Infinity, 20]],
     intro: "Prince Edward Island has six tax brackets for 2026, after adding a new 20% rate on taxable income over $200,000 from January 1, 2026. Like Nova Scotia, PEI's rates rise quickly at modest incomes.",
     notes: [
       { h: "A new top bracket for 2026", body: "From January 1, 2026, PEI taxes income over $200,000 at 20%, up from 19%. That puts PEI's top combined rate at 53%." },
@@ -260,6 +293,11 @@ export const PROVINCES = [
       { h: "No provincial RESP grant", body: "PEI doesn't add its own RESP grant. RESPs here collect the federal CESG and the Canada Learning Bond for lower incomes." },
     ],
     picks: [RRSP, RRSP_FHSA, TFSA_RRSP],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1.
+    next: {
+      brackets: [[33928, 9.5], [65820, 13.47], [106890, 16.6], [142520, 17.62], [200000, 19], [Infinity, 20]],
+      note: "PEI's 2027 brackets and rates are exactly the same as 2026. The province is not raising them for inflation this year. Only the federal brackets move, up 2.6%.",
+    },
     faqs: [
       ["Did PEI add a new tax bracket in 2026?", "Yes. From January 1, 2026, taxable income over $200,000 is taxed at 20% provincially (it was 19%)."],
       ["How much does an RRSP save in PEI?", "At $80,000 of taxable income the combined marginal rate is about 37.1%, so a $5,000 RRSP contribution saves roughly $1,855."],
@@ -275,6 +313,11 @@ export const PROVINCES = [
       { h: "Northern Labrador", body: "If you live in a prescribed northern zone in Labrador for at least six months in a row, you may also be able to claim the northern residents deduction on Line 25500 of your federal return." },
     ],
     picks: [RRSP, SPOUSAL, TFSA_RRSP],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1.
+    next: {
+      brackets: [[46152, 8.7], [92303, 14.5], [164792, 15.8], [230710, 17.8], [294734, 19.8], [589469, 20.8], [1178938, 21.3], [Infinity, 21.8]],
+      note: "Newfoundland and Labrador's eight rates stay the same for 2027. The brackets rise 3.3% for inflation, so the 8.7% bracket now covers the first $46,152.",
+    },
     faqs: [
       ["What is the highest tax rate in Canada?", "Newfoundland and Labrador's, at 54.8% combined (33% federal plus 21.8% provincial) on taxable income over $1,141,275 in 2026."],
       ["How many tax brackets does Newfoundland and Labrador have?", "Eight for 2026, from 8.7% on the first $44,678 up to 21.8% above $1,141,275."],
@@ -282,6 +325,9 @@ export const PROVINCES = [
   },
   {
     slug: "yukon", name: "Yukon", code: "YT", kind: "territory",
+    // Yukon's basic personal amount follows the federal one, so its extra
+    // part phases out over the same range (adds about 0.13%).
+    bpaFollowsFederal: 6.4,
     brackets: [[58523, 6.4], [117045, 9], [181440, 10.9], [500000, 12.8], [Infinity, 15]],
     north: true,
     intro: "Yukon's tax brackets line up with the federal ones up to $181,440, which makes Yukon tax easy to estimate: the federal and territorial rates change at the same incomes. Yukon residents can also claim the northern residents deduction.",
@@ -291,6 +337,11 @@ export const PROVINCES = [
       { h: "A moderate top rate", body: "Yukon's combined top rate is 48%, and it only applies above $500,000, so high earners in Yukon keep more than in most provinces." },
     ],
     picks: [TFSA_RRSP, RRSP, FHSA],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1.
+    next: {
+      brackets: [[60044, 6.4], [120088, 9], [186157, 10.9], [500000, 12.8], [Infinity, 15]],
+      note: "Yukon's rates stay the same for 2027. Its first three brackets rise 2.6% along with the federal ones, so they still line up. The $500,000 line for the 15% top rate is not indexed.",
+    },
     faqs: [
       ["Do Yukon tax brackets match the federal ones?", "Up to $181,440, yes. Yukon's first three brackets end at the same incomes as the federal brackets for 2026."],
       ["Can Yukon residents claim the northern residents deduction?", "Yes. All of Yukon is in a prescribed northern zone, so residents who've lived there at least six months in a row can claim it on Line 25500."],
@@ -307,6 +358,11 @@ export const PROVINCES = [
       { h: "TFSA often goes first", body: "Because NWT rates are low at middle incomes, the RRSP deduction is worth a bit less than in most provinces. If you expect to retire somewhere with higher taxes, the TFSA can be the smarter first stop. Check both with the table here." },
     ],
     picks: [TFSA_RRSP, FHSA, FAMILY],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1.
+    next: {
+      brackets: [[54381, 5.9], [108765, 8.6], [176827, 12.2], [Infinity, 14.05]],
+      note: "The NWT's rates stay at 5.9%, 8.6%, 12.2% and 14.05% for 2027. The brackets rise 2.6% for inflation, the same as the federal ones.",
+    },
     faqs: [
       ["What are the Northwest Territories tax brackets for 2026?", "5.9% up to $53,003, 8.6% up to $106,009, 12.2% up to $172,346, and 14.05% above that."],
       ["What is the top tax rate in the NWT?", "47.05% combined for 2026: 33% federal plus 14.05% territorial, on taxable income over $258,482."],
@@ -323,6 +379,11 @@ export const PROVINCES = [
       { h: "Think about where you'll retire", body: "With such low rates, an RRSP deduction in Nunavut saves less now than it would elsewhere. If you plan to retire in a higher-tax province, the withdrawal could be taxed at a higher rate than you saved, which is a point in favour of the TFSA first." },
     ],
     picks: [TFSA_RRSP, FHSA, RESP],
+    // 2027: CRA T4127, 124th edition (Jan 1 2027), Table 8.1.
+    next: {
+      brackets: [[57252, 4], [114503, 7], [186156, 9], [Infinity, 11.5]],
+      note: "Nunavut keeps Canada's lowest rates for 2027: 4%, 7%, 9% and 11.5%. The brackets rise 2.6% for inflation, the same as the federal ones.",
+    },
     faqs: [
       ["Which province or territory has the lowest income tax?", "Nunavut. Its 2026 rates start at 4% and top out at 11.5%, for a 44.5% combined top rate, the lowest in Canada."],
       ["Is an RRSP worth it in Nunavut?", "It can be, but it saves less than in the south. At $80,000 the combined marginal rate is about 27.5%, so a $5,000 RRSP contribution saves roughly $1,375. Compare that with the rate you expect in retirement."],
@@ -347,12 +408,18 @@ export function provinceMeta(p) {
   if (p.next) {
     // Provinces with confirmed 2027 brackets: searchers type "<province> tax
     // brackets 2026", "... 2027" and "<province> marginal tax rates".
-    const label = p.code === "BC" ? "BC" : p.name;
-    const bands = marginalBands(p);
+    const label = p.code === "BC" ? "BC" : p.code === "PE" ? "PEI" : p.name;
+    const rise = Number(((p.next.brackets[0][0] / p.brackets[0][0] - 1) * 100).toFixed(2));
+    const titles = [
+      `${label} Tax Brackets & Marginal Tax Rates ${TAX_YEAR} & ${NEXT_YEAR}`,
+      `${label} Tax Brackets & Rates ${TAX_YEAR} & ${NEXT_YEAR}`,
+      `${label} Tax Brackets ${TAX_YEAR} & ${NEXT_YEAR}`,
+    ];
+    const bands = hasBands(p) ? marginalBands(p) : null;
     const same = JSON.stringify(p.next.brackets) === JSON.stringify(p.brackets);
     return {
-      title: `${label} Tax Brackets & Marginal Tax Rates ${TAX_YEAR} & ${NEXT_YEAR}`,
-      description: `${p.name} ${TAX_YEAR} & ${NEXT_YEAR}: ${p.brackets.length > 4 ? `${p.brackets.length} ${level} brackets from ${pctText(p.brackets[0][1])} to ${pctText(p.brackets[p.brackets.length - 1][1])}` : `${p.brackets.map(([, r]) => pctText(r)).join(", ")} ${level} brackets`} (${same ? `unchanged for ${NEXT_YEAR}` : `indexed 2.6% for ${NEXT_YEAR}`}), combined rates from ${pctText(bands[0][2])} to ${pctText(Math.max(...bands.map((b) => b[2])))}, and what an RRSP saves.`,
+      title: titles.find((t) => t.length <= 60) || titles[2],
+      description: `${p.name} ${TAX_YEAR} & ${NEXT_YEAR}: ${p.brackets.length > 4 ? `${p.brackets.length} ${level} brackets from ${pctText(p.brackets[0][1])} to ${pctText(p.brackets[p.brackets.length - 1][1])}` : `${p.brackets.map(([, r]) => pctText(r)).join(", ")} ${level} brackets`} (${same ? `unchanged for ${NEXT_YEAR}` : `indexed ${rise}% for ${NEXT_YEAR}`}), ${bands ? `combined rates from ${pctText(bands[0][2])} to ${pctText(Math.max(...bands.map((b) => b[2])))}` : `about ${pctText(r80)} at $80,000, ${pctText(topRate(p))} top rate`}${p.name.length > 16 ? "" : ", and what an RRSP saves"}.`,
     };
   }
   return {
@@ -395,6 +462,6 @@ export function provinceFaqs(p) {
 }
 
 export const PROVINCES_HUB_META = {
-  title: `Tax Brackets by Province ${TAX_YEAR} — Investing Guides | MapleSheet`,
-  description: `${TAX_YEAR} tax brackets and combined marginal rates for all 13 provinces and territories, what an RRSP saves you in each, and how to set your province in your tracker.`,
+  title: `Tax Brackets by Province ${TAX_YEAR} & ${NEXT_YEAR} | MapleSheet`,
+  description: `${TAX_YEAR} and ${NEXT_YEAR} tax brackets and combined marginal rates for all 13 provinces and territories, what an RRSP saves you in each, and how to set your province in your tracker.`,
 };
