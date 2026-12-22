@@ -200,15 +200,29 @@ const HUB_GOALS = [
 // "Ways to save tax through investing": short cards, each linking the full
 // guide (link shown only once that guide is live).
 const SAVE_TIPS = [
-  ["RRSP deduction", `Every dollar you contribute comes off your taxable income, so it saves your marginal rate from the table above. The limit is $33,810 for ${TAX_YEAR} (or 18% of last year's earned income, if lower), and contributions made in the first 60 days of ${NEXT_YEAR} still count for ${TAX_YEAR}.`, "rrsp-deduction-limit-vs-contribution-room"],
-  ["FHSA deduction", "If you're saving for your first home, the FHSA is deductible like an RRSP and tax-free when you withdraw for the purchase. $8,000 a year, $40,000 lifetime, and it must go in by December 31 to count for that year.", "fhsa-guide"],
-  ["TFSA tax-free growth", `No deduction, but interest, dividends and gains are never taxed, and withdrawals don't count as income. Room is $7,000 for ${TAX_YEAR} and $7,500 for ${NEXT_YEAR}, and unused room carries forward.`, "tfsa-contribution-room-2026"],
-  ["RESP grants", "The federal CESG adds 20% on the first $2,500 a year per child (up to $500 a year, $7,200 lifetime). BC and Quebec add their own grants on top. It's free money rather than a tax saving, but few places pay a better return.", "resp-cesg-explained"],
-  ["Spousal RRSP", "The higher earner contributes and takes the deduction at their higher rate, and the money is later taxed in the lower-income spouse's hands. Withdrawals within three calendar years of a contribution are taxed back to the contributor.", "spousal-rrsp-income-splitting"],
-  ["Tax-loss selling", "Selling an investment at a loss in a taxable account lets you use that loss against capital gains this year, the past three years, or any future year. Don't buy it back within 30 days, or the superficial loss rule cancels the loss.", "tax-loss-selling-canada-superficial-loss-rule"],
-  ["Deductible investing costs", "Interest on money borrowed to invest in a taxable account (to earn income) and fees for managing a non-registered account can be claimed as carrying charges. Fees and interest for a TFSA or RRSP can't.", "investments-tax-deductible-canada-rrsp-fhsa"],
-  ["The right holding in the right account", "Because each kind of income is taxed differently, many investors hold interest-paying and US dividend investments in an RRSP, and Canadian dividend stocks in a taxable account, where the dividend tax credit applies.", "rrsp-vs-tfsa-taxes-investment-growth"],
+  ["RRSP deduction", `Every dollar you contribute comes off your taxable income, so it saves your marginal rate from the table above. The limit is $33,810 for ${TAX_YEAR} (or 18% of last year's earned income, if lower), and contributions made in the first 60 days of ${NEXT_YEAR} still count for ${TAX_YEAR}.`, "rrsp-deduction-limit-vs-contribution-room", ["CRA: RRSPs and other registered plans (T4040)", "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4040/rrsps-other-registered-plans-retirement.html"]],
+  ["FHSA deduction", "If you're saving for your first home, the FHSA is deductible like an RRSP and tax-free when you withdraw for the purchase. $8,000 a year, $40,000 lifetime, and it must go in by December 31 to count for that year.", "fhsa-guide", ["CRA: First Home Savings Account", "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/first-home-savings-account.html"]],
+  ["TFSA tax-free growth", `No deduction, but interest, dividends and gains are never taxed, and withdrawals don't count as income. Room is $7,000 for ${TAX_YEAR} and $7,500 for ${NEXT_YEAR}, and unused room carries forward.`, "tfsa-contribution-room-2026", ["CRA: Tax-Free Savings Account", "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account.html"]],
+  ["RESP grants", "The federal CESG adds 20% on the first $2,500 a year per child (up to $500 a year, $7,200 lifetime). BC and Quebec add their own grants on top. It's free money rather than a tax saving, but few places pay a better return.", "resp-cesg-explained", ["Government of Canada: RESP grant amounts", "https://www.canada.ca/en/services/benefits/education/education-savings/estimating-amounts.html"]],
+  ["Spousal RRSP", "The higher earner contributes and takes the deduction at their higher rate, and the money is later taxed in the lower-income spouse's hands. Withdrawals within three calendar years of a contribution are taxed back to the contributor.", "spousal-rrsp-income-splitting", ["CRA: RRSPs and other registered plans (T4040)", "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4040/rrsps-other-registered-plans-retirement.html"]],
+  ["Tax-loss selling", "Selling an investment at a loss in a taxable account lets you use that loss against capital gains this year, the past three years, or any future year. Don't buy it back within 30 days, or the superficial loss rule cancels the loss.", "tax-loss-selling-canada-superficial-loss-rule", ["CRA: Capital gains guide (T4037)", "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html"]],
+  ["Deductible investing costs", "Interest on money borrowed to invest in a taxable account (to earn income) and fees for managing a non-registered account can be claimed as carrying charges. Fees and interest for a TFSA or RRSP can't.", "investments-tax-deductible-canada-rrsp-fhsa", ["CRA: Line 22100, carrying charges", "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-22100-carrying-charges-interest-expenses.html"]],
+  ["The right holding in the right account", "Because each kind of income is taxed differently, many investors hold interest-paying and US dividend investments in an RRSP, and Canadian dividend stocks in a taxable account, where the dividend tax credit applies.", "rrsp-vs-tfsa-taxes-investment-growth", ["CRA: Lines 12000 and 12010, dividends", "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12000-taxable-amount-dividends-eligible-other-than-eligible-taxable-canadian-corporations.html"]],
 ];
+
+// Official sources (CRA first, as Lino asked). Shown under each card and as
+// one list at the bottom of the hub.
+const CRA = "https://www.canada.ca/en/revenue-agency/services";
+const SRC = {
+  rates: ["CRA: 2026 tax rates and income brackets", `${CRA}/tax/individuals/tax-rates-brackets/current-year.html`],
+  t4127: ["CRA: Payroll Deductions Formulas (T4127), January 2027", `${CRA}/forms-publications/payroll/t4127-payroll-deductions-formulas/t4127-jan/t4127-jan-payroll-deductions-formulas-computer-programs.html`],
+  capGains: ["CRA: Capital gains guide (T4037)", `${CRA}/forms-publications/publications/t4037/capital-gains.html`],
+  dividends: ["CRA: Lines 12000 and 12010, dividends", `${CRA}/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12000-taxable-amount-dividends-eligible-other-than-eligible-taxable-canadian-corporations.html`],
+  t4040: ["CRA: RRSPs and other registered plans (T4040)", `${CRA}/forms-publications/publications/t4040/rrsps-other-registered-plans-retirement.html`],
+};
+function SourceLink({ s: [label, url] }) {
+  return <a href={url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12.5, color: B.gray, textDecoration: "underline" }}>Source: {label} ↗</a>;
+}
 
 const cardTitle = { fontSize: 17, fontWeight: 700, color: B.white, margin: "0 0 8px" };
 const linkCell = (p) => <Link key={p.slug} to={`/provinces/${p.slug}`} style={{ color: B.white, textDecoration: "none", fontWeight: 600 }}>{p.name}</Link>;
@@ -231,7 +245,7 @@ export function ProvincesHub() {
       <PageHead kicker={`EVERY PROVINCE & TERRITORY · ${TAX_YEAR} & ${NEXT_YEAR}`} title={<>{HUB_HEADING.before} <RedWord>{HUB_HEADING.red}</RedWord></>} sub={HUB_SUB} />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
         <nav aria-label="On this page" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-          {[["#compare", "Compare all 13"], ["#next-dollar", "What you'd pay"], ["#save", "Ways to save tax"], ["#investing", "How investments are taxed"], ["#trackers", "Tracker for your goal"], ["#guides", "Province guides"], ["#questions", "Questions"]].map(([href, label]) => (
+          {[["#compare", "Compare all 13"], ["#next-dollar", "What you'd pay"], ["#save", "Ways to save tax"], ["#investing", "How investments are taxed"], ["#trackers", "Tracker for your goal"], ["#guides", "Province guides"], ["#questions", "Questions"], ["#sources", "Sources"]].map(([href, label]) => (
             <a key={href} href={href} style={{ fontSize: 13, color: B.grayLight, background: B.black2, border: `1px solid ${B.line}`, borderRadius: 999, padding: "6px 13px", textDecoration: "none" }}>{label}</a>
           ))}
         </nav>
@@ -247,6 +261,7 @@ export function ProvincesHub() {
           <p style={{ ...para, fontSize: 13.5, marginTop: 10 }}>
             Federal brackets: 14% up to {money(FEDERAL_BRACKETS[0][0])} in {TAX_YEAR} ({money(FEDERAL_BRACKETS_NEXT[0][0])} in {NEXT_YEAR}), rising to 33% above {money(FEDERAL_BRACKETS[3][0])} ({money(FEDERAL_BRACKETS_NEXT[3][0])}). Ontario's top rate includes its surtax; Quebec's includes the 16.5% federal abatement. Each province's guide has the full bracket tables for both years.
           </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px" }}><SourceLink s={SRC.rates} /><SourceLink s={SRC.t4127} /></div>
         </section>
 
         <Reveal as="section" id="next-dollar">
@@ -263,13 +278,16 @@ export function ProvincesHub() {
           <h2 style={h2}>Ways to save tax through investing</h2>
           <p style={para}>These work the same in every province and territory. What your province changes is how much each one is worth: the same {money(5000)} RRSP contribution at $100,000 saves about {money(50 * combinedRate(at100[0], 100000))} in {at100[0].name} and about {money(50 * combinedRate(at100[at100.length - 1], 100000))} in {at100[at100.length - 1].name}. The higher your marginal rate, the bigger the saving.</p>
           <div className="ml-prov-2">
-            {SAVE_TIPS.map(([h, body, slug]) => {
+            {SAVE_TIPS.map(([h, body, slug, source]) => {
               const g = RESOURCES.find((r) => r.slug === slug);
               return (
                 <div key={h} style={card}>
                   <h3 style={cardTitle}>{h}</h3>
                   <p style={{ ...para, fontSize: 14.5, margin: 0 }}>{body}</p>
-                  {g && isLiveArticle(g) && <Link to={`/resources/${slug}`} style={{ display: "inline-block", marginTop: 10, fontSize: 13.5, color: B.redLink, fontWeight: 600, textDecoration: "none" }}>Read the guide →</Link>}
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", marginTop: 10, alignItems: "baseline" }}>
+                    {g && isLiveArticle(g) && <Link to={`/resources/${slug}`} style={{ fontSize: 13.5, color: B.redLink, fontWeight: 600, textDecoration: "none" }}>Read the guide →</Link>}
+                    {source && <SourceLink s={source} />}
+                  </div>
                 </div>
               );
             })}
@@ -282,14 +300,17 @@ export function ProvincesHub() {
             <div style={card}>
               <h3 style={cardTitle}>Capital gains</h3>
               <p style={{ ...para, margin: 0 }}>Only half of a capital gain is taxable, so you pay half your marginal rate on it (the planned increase to two-thirds was cancelled in March 2025). At the top, that's {pct(topRate(byTop[byTop.length - 1]) / 2)} in {byTop[byTop.length - 1].name} and {pct(topRate(byTop[0]) / 2)} in {byTop[0].name}. Selling inside a TFSA, RRSP or FHSA isn't taxed at all, which is why tracking your adjusted cost base matters most in a taxable account.</p>
+              <div style={{ marginTop: 10 }}><SourceLink s={SRC.capGains} /></div>
             </div>
             <div style={card}>
               <h3 style={cardTitle}>Canadian dividends</h3>
               <p style={{ ...para, margin: 0 }}>Eligible dividends from Canadian companies are grossed up by {DIVIDENDS.eligible.grossUp}%, then earn a federal dividend tax credit of {DIVIDENDS.eligible.fedCredit}% of the grossed-up amount, plus a provincial credit that each province sets. The result is a lower rate than on salary or interest, and dividend rates differ between provinces more than any other kind of income. Non-eligible dividends (mostly from small private companies) get a {DIVIDENDS.nonEligible.grossUp}% gross-up and a smaller credit.</p>
+              <div style={{ marginTop: 10 }}><SourceLink s={SRC.dividends} /></div>
             </div>
             <div style={card}>
               <h3 style={cardTitle}>Interest and US dividends</h3>
               <p style={{ ...para, margin: 0 }}>Interest from savings, GICs and bonds outside a registered account is taxed at your full marginal rate, the same as salary. US dividends get no Canadian dividend credit and usually lose 15% to US withholding, except in an RRSP, where the tax treaty waives it. Inside a TFSA, none of this is taxed in Canada.</p>
+              <div style={{ marginTop: 10 }}><SourceLink s={SRC.t4040} /></div>
             </div>
           </div>
         </Reveal>
@@ -335,8 +356,18 @@ export function ProvincesHub() {
         <section id="questions">
           <h2 style={h2}>Questions about tax by province</h2>
           <Faqs faqs={faqs} />
-          <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 24 }}>
-            {TAX_YEAR} rates from KPMG's federal and provincial/territorial tax tables (checked November {TAX_YEAR}); {NEXT_YEAR} brackets from the CRA's T4127 payroll tables and Finances Québec (checked December {TAX_YEAR}). Dividend gross-up and credit rates from the CRA via TaxTips.ca. General education only, not tax advice. Confirm your own figures with the CRA, Revenu Québec or a tax professional. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.
+          <h2 style={h2} id="sources">Sources</h2>
+          <p style={para}>Every number on this page comes from an official government source. We check them each year when the new rates come out.</p>
+          <ul style={{ ...para, paddingLeft: 20 }}>
+            {[SRC.rates, SRC.t4127, SRC.capGains, SRC.dividends, SRC.t4040, ...SAVE_TIPS.map((t) => t[3]).filter(Boolean)]
+              .filter((x, i, all) => all.findIndex((y) => y[1] === x[1]) === i)
+              .map(([label, url]) => (
+                <li key={url} style={{ marginBottom: 6 }}><a href={url} target="_blank" rel="noopener noreferrer" style={{ color: B.grayLight }}>{label}</a></li>
+              ))}
+            <li style={{ marginBottom: 6 }}>Quebec: Revenu Québec (Quebec tax rates) and Finances Québec (2027 indexation, December 10, {TAX_YEAR})</li>
+          </ul>
+          <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>
+            Rates checked against the CRA in December {TAX_YEAR}. Combined rates and savings are MapleSheet's own estimates from those official rates. General education only, not tax advice. Confirm your own figures with the CRA, Revenu Québec or a tax professional. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.
           </p>
         </section>
       </div>
@@ -477,7 +508,7 @@ export function ProvincePage() {
             ))}
           </div>
           <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 24 }}>
-            Rates from KPMG's {TAX_YEAR} federal and provincial/territorial tax tables, checked November {TAX_YEAR}.{p.next ? ` ${NEXT_YEAR} figures from the CRA's ${NEXT_YEAR} indexation and TaxTips.ca, checked December ${TAX_YEAR}.` : ""} General education only, not tax advice. Confirm your own figures with the CRA{p.quebec ? " and Revenu Québec" : ""} or a tax professional. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.
+            Sources: <a href={SRC.rates[1]} target="_blank" rel="noopener noreferrer" style={{ color: B.grayLight }}>{SRC.rates[0]}</a>{p.next && <>; <a href={SRC.t4127[1]} target="_blank" rel="noopener noreferrer" style={{ color: B.grayLight }}>{SRC.t4127[0]}</a></>}{p.quebec ? "; Revenu Québec and Finances Québec" : ""}. Checked December {TAX_YEAR}. General education only, not tax advice. Confirm your own figures with the CRA{p.quebec ? " and Revenu Québec" : ""} or a tax professional. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.
           </p>
         </section>
       </div>
