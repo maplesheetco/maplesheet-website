@@ -494,7 +494,11 @@ export function hubFaqs() {
   const low = byTop[0], high = byTop[byTop.length - 1];
   const r = (p) => `${Number(topRate(p).toFixed(2))}%`;
   const half = (p) => `${Number((topRate(p) / 2).toFixed(2))}%`;
+  const pay = PROVINCES.map((p) => [p, takeHome(p, 50000).takeHome]).sort((a, b) => b[1] - a[1]);
+  const prov = pay.filter(([p]) => p.kind === "province");
   return [
+    [`Which province has the highest take-home pay on $50,000?`,
+      `For ${TAX_YEAR}, on a $50,000 salary, ${pay[0][0].name} leaves the most: about ${money(pay[0][1])} after income tax, CPP and EI. Among the provinces, ${prov[0][0].name} (about ${money(prov[0][1])}) and ${prov[1][0].name} (about ${money(prov[1][1])}) come out ahead, and ${prov[prov.length - 1][0].name} (about ${money(prov[prov.length - 1][1])}) leaves the least. Use the calculator on this page for your own salary.`],
     ["Which province has the lowest income tax in Canada?",
       `${low.name}. Its ${TAX_YEAR} rates start at ${low.brackets[0][1]}% and its top combined rate (federal plus ${low.kind === "territory" ? "territorial" : "provincial"}) is ${r(low)}, the lowest in the country. Among the provinces, ${byTop.find((p) => p.kind === "province").name} has the lowest top rate, at ${r(byTop.find((p) => p.kind === "province"))}.`],
     ["Which province has the highest income tax rate?",
@@ -508,4 +512,93 @@ export function hubFaqs() {
     ["How are Canadian dividends taxed?",
       `Eligible dividends from Canadian companies are grossed up by ${DIVIDENDS.eligible.grossUp}% and then earn a federal dividend tax credit of ${DIVIDENDS.eligible.fedCredit}% of the grossed-up amount, plus a provincial credit that differs in each province. That makes them taxed at a lower rate than salary or interest, and in some provinces the rate is close to zero or even negative at lower incomes. Foreign dividends, such as US dividends, get no credit and are taxed at your full rate.`],
   ];
+}
+
+// ─── Take-home pay calculator (Canadian Tax Guide page) ────────────
+// Employment income, 2026, single, under 65, no other credits. Follows the
+// CRA's payroll formulas (T4127, 122nd and 123rd editions, 2026) on an
+// annual basis, and Revenu Québec's 2026 figures for Quebec. Low-income
+// reductions other than Ontario's aren't included.
+export const PAY = {
+  year: TAX_YEAR,
+  cpp: { ympe: 74600, yampe: 85000, exempt: 3500, rate: 5.95, base: 4.95, rate2: 4 },
+  qpp: { rate: 6.3, base: 5.3 },
+  ei: { max: 68900, rate: 1.63, rateQC: 1.3 },
+  qpip: { max: 103000, rate: 0.43 },
+  cea: 1501,
+  fedBpa: [16452, 14829],
+  // Basic personal amounts (T4127 Table 8.2; NL after July 2026, QC from
+  // Revenu Québec). MB and YT use formulas below.
+  bpa: { AB: 22769, BC: 13216, NB: 13664, NL: 13094, NS: 11932, NT: 18198, NU: 19659, ON: 12989, PE: 15000, SK: 20381, QC: 18952 },
+  on: { surtax: [5818, 7446], reduction: 300 },
+  qcWorker: { rate: 6, max: 1450 },
+};
+
+const bracketTax = (brackets, ti) => {
+  let tax = 0, from = 0;
+  for (const [upTo, rate] of brackets) {
+    if (ti > from) tax += (Math.min(ti, upTo) - from) * rate / 100;
+    from = upTo;
+  }
+  return tax;
+};
+
+const ohp = (a) => a <= 20000 ? 0 : a <= 36000 ? Math.min(300, 0.06 * (a - 20000))
+  : a <= 48000 ? Math.min(450, 300 + 0.06 * (a - 36000)) : a <= 72000 ? Math.min(600, 450 + 0.25 * (a - 48000))
+  : a <= 200000 ? Math.min(750, 600 + 0.25 * (a - 72000)) : Math.min(900, 750 + 0.25 * (a - 200000));
+
+// Everything that comes off a year's pay in province p, from gross
+// employment income. Returns dollars, rounded to cents.
+export function takeHome(p, income) {
+  const g = Math.max(0, income);
+  const qc = p.code === "QC";
+  const c = PAY.cpp;
+  const pensionable = Math.max(0, Math.min(g, c.ympe) - c.exempt);
+  const rate = qc ? PAY.qpp.rate : c.rate, baseRate = qc ? PAY.qpp.base : c.base;
+  const pen1 = pensionable * rate / 100;
+  const pen2 = Math.max(0, Math.min(g, c.yampe) - c.ympe) * c.rate2 / 100;
+  const penBase = pen1 * baseRate / rate;
+  const ei = Math.min(g, PAY.ei.max) * (qc ? PAY.ei.rateQC : PAY.ei.rate) / 100;
+  const qpip = qc ? Math.min(g, PAY.qpip.max) * PAY.qpip.rate / 100 : 0;
+  // Enhanced CPP/QPP and CPP2/QPP2 are deducted from income.
+  const ti = Math.max(0, g - (pen1 - penBase) - pen2);
+
+  const [bMax, bMin] = PAY.fedBpa;
+  const [f1, f2] = [FEDERAL_BRACKETS[2][0], FEDERAL_BRACKETS[3][0]];
+  const fedBpa = ti <= f1 ? bMax : ti >= f2 ? bMin : bMax - (ti - f1) * (bMax - bMin) / (f2 - f1);
+  const cea = Math.min(g, PAY.cea);
+  let fed = bracketTax(FEDERAL_BRACKETS, ti) - 0.14 * (fedBpa + cea + penBase + ei + qpip);
+  fed = Math.max(0, fed);
+  if (qc) fed *= 1 - 0.165;
+
+  let prov;
+  const low = p.brackets[0][1] / 100;
+  if (qc) {
+    const tiQ = Math.max(0, ti - Math.min(g * PAY.qcWorker.rate / 100, PAY.qcWorker.max));
+    prov = Math.max(0, bracketTax(p.brackets, tiQ) - 0.14 * PAY.bpa.QC);
+  } else {
+    let bpa = PAY.bpa[p.code];
+    if (p.code === "MB") bpa = ti <= 200000 ? 15780 : ti >= 400000 ? 0 : 15780 - (ti - 200000) * 15780 / 200000;
+    if (p.code === "YT") bpa = fedBpa;
+    const credits = bpa + penBase + ei + (p.code === "YT" ? cea : 0);
+    prov = Math.max(0, bracketTax(p.brackets, ti) - low * credits);
+    if (p.code === "ON") {
+      const [s1, s2] = PAY.on.surtax;
+      const surtax = Math.max(0, prov - s1) * 0.2 + Math.max(0, prov - s2) * 0.36;
+      const basic = prov + surtax;
+      const reduction = Math.max(0, Math.min(basic, 2 * PAY.on.reduction - basic));
+      prov = basic - reduction + ohp(ti);
+    }
+  }
+  const r = (n) => Math.round(n * 100) / 100;
+  const pension = pen1 + pen2;
+  const insurance = ei + qpip;
+  const total = fed + prov + pension + insurance;
+  return { income: g, federal: r(fed), provincial: r(prov), pension: r(pension), insurance: r(insurance), total: r(total), takeHome: r(g - total), avgRate: g ? r((total / g) * 100) : 0 };
+}
+
+// Rate on the next $100 of pay, income tax only (no CPP/EI).
+export function payMarginal(p, income) {
+  const a = takeHome(p, income), b = takeHome(p, income + 100);
+  return Math.round((b.federal + b.provincial - a.federal - a.provincial) * 100) / 100;
 }

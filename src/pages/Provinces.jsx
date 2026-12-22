@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { B, PRODUCTS, RESOURCES } from "../data.js";
 import { isLiveArticle } from "../seo.js";
@@ -8,7 +8,7 @@ import { SITE_URL, NOT_FOUND_META } from "../seo.js";
 import {
   PROVINCES, TAX_YEAR, NEXT_YEAR, FEDERAL_BRACKETS, FEDERAL_BRACKETS_NEXT, SAMPLE_INCOMES, RRSP_EXAMPLE,
   combinedRate, marginalBands, hasBands, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
-  HUB_INCOMES, topRateFrom, hubFaqs, DIVIDENDS,
+  HUB_INCOMES, topRateFrom, hubFaqs, DIVIDENDS, takeHome, payMarginal,
 } from "../provinces.js";
 
 // The /provinces hub and one guide per province/territory. Content lives in
@@ -176,7 +176,9 @@ function ProvStyles() {
         .ml-prov-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
         .ml-prov-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
         .ml-prov-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
-        @media (max-width: 860px) { .ml-prov-3 { grid-template-columns: 1fr; } }
+        .ml-calc-inputs { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 12px; }
+        @media (max-width: 860px) { .ml-prov-3 { grid-template-columns: 1fr; } .ml-calc-inputs { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 480px) { .ml-calc-inputs { grid-template-columns: 1fr; } }
         @media (max-width: 700px) { .ml-prov-2, .ml-prov-stats { grid-template-columns: 1fr; } }
       `}</style>
   );
@@ -218,6 +220,10 @@ const SRC = {
   t4127: ["CRA: Payroll Deductions Formulas (T4127), January 2027", `${CRA}/forms-publications/payroll/t4127-payroll-deductions-formulas/t4127-jan/t4127-jan-payroll-deductions-formulas-computer-programs.html`],
   capGains: ["CRA: Capital gains guide (T4037)", `${CRA}/forms-publications/publications/t4037/capital-gains.html`],
   dividends: ["CRA: Lines 12000 and 12010, dividends", `${CRA}/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/personal-income/line-12000-taxable-amount-dividends-eligible-other-than-eligible-taxable-canadian-corporations.html`],
+  t4127now: ["CRA: Payroll Deductions Formulas (T4127), 2026 editions", `${CRA}/forms-publications/payroll/payroll-deductions-t4127-payroll-deductions-formulas/t4127-jan-122nd-edition-effective-january-1-2026/t4127-jan-payroll-deductions-formulas-computer-programs.html`],
+  t4127jul: ["CRA: T4127 July 2026 changes (BC, NL, PEI)", `${CRA}/forms-publications/payroll/t4127-payroll-deductions-formulas/t4127-jul/t4127-jul-payroll-deductions-formulas.html`],
+  cpp: ["Canada.ca: CPP contribution rates and limits", "https://www.canada.ca/en/services/benefits/publicpensions/cpp/contributions.html"],
+  rq: ["Revenu Québec: principal changes for 2026 (QPP, QPIP, Quebec tax)", "https://www.revenuquebec.ca/en/businesses/source-deductions-and-employer-contributions/employers-principal-changes-for-2027/employers-principal-changes-for-2026-1/"],
   t4040: ["CRA: RRSPs and other registered plans (T4040)", `${CRA}/forms-publications/publications/t4040/rrsps-other-registered-plans-retirement.html`],
 };
 function SourceLink({ s: [label, url] }) {
@@ -226,6 +232,91 @@ function SourceLink({ s: [label, url] }) {
 
 const cardTitle = { fontSize: 17, fontWeight: 700, color: B.white, margin: "0 0 8px" };
 const linkCell = (p) => <Link key={p.slug} to={`/provinces/${p.slug}`} style={{ color: B.white, textDecoration: "none", fontWeight: 600 }}>{p.name}</Link>;
+
+
+// Free take-home pay calculator: one income, three provinces side by side,
+// then all 13. Numbers from takeHome() in src/provinces.js.
+const CALC_DEFAULTS = ["british-columbia", "alberta", "ontario"];
+const dollars = (n) => (n < 0 ? "−" : "") + "$" + Math.round(Math.abs(n)).toLocaleString("en-CA");
+const inputStyle = { background: B.black3, color: B.white, border: `1px solid ${B.line}`, borderRadius: 10, padding: "11px 12px", fontSize: 16, width: "100%", boxSizing: "border-box" };
+
+function PayCalculator() {
+  const [raw, setRaw] = useState("50,000");
+  const [picks, setPicks] = useState(CALC_DEFAULTS);
+  const income = Math.min(2000000, Number(String(raw).replace(/[^0-9.]/g, "")) || 0);
+  const chosen = picks.map((slug) => provinceBySlug(slug));
+  const results = chosen.map((p) => ({ p, r: takeHome(p, income), m: payMarginal(p, income) }));
+  const best = Math.max(...results.map((x) => x.r.takeHome));
+  const all = PROVINCES.map((p) => ({ p, r: takeHome(p, income) })).sort((a, b) => b.r.takeHome - a.r.takeHome);
+  const line = (label, v) => (
+    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, color: B.grayLight, padding: "5px 0", borderBottom: `1px solid ${B.line}` }}>
+      <span>{label}</span><span style={{ color: B.white, fontVariantNumeric: "tabular-nums" }}>{v}</span>
+    </div>
+  );
+  return (
+    <div style={{ ...card, padding: "22px 20px", borderColor: B.red }}>
+      <div className="ml-calc-inputs">
+        <label style={{ fontSize: 13, color: B.gray, display: "block" }}>
+          Your yearly salary (before tax)
+          <input inputMode="numeric" value={raw} aria-label="Yearly salary"
+            onChange={(e) => setRaw(e.target.value)}
+            onBlur={() => setRaw(income.toLocaleString("en-CA"))}
+            style={{ ...inputStyle, marginTop: 6, fontWeight: 700 }} />
+        </label>
+        {picks.map((slug, i) => (
+          <label key={i} style={{ fontSize: 13, color: B.gray, display: "block" }}>
+            Province {i + 1}
+            <select value={slug} aria-label={`Province ${i + 1}`} onChange={(e) => setPicks(picks.map((x, j) => (j === i ? e.target.value : x)))} style={{ ...inputStyle, marginTop: 6 }}>
+              {PROVINCES.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+        {[40000, 50000, 75000, 100000, 150000].map((n) => (
+          <button key={n} type="button" onClick={() => setRaw(n.toLocaleString("en-CA"))}
+            style={{ fontSize: 13, color: income === n ? B.white : B.grayLight, background: income === n ? B.red : B.black3, border: `1px solid ${income === n ? B.red : B.line}`, borderRadius: 999, padding: "6px 13px", cursor: "pointer" }}>{dollars(n)}</button>
+        ))}
+      </div>
+
+      <div className="ml-prov-3" style={{ marginTop: 18 }}>
+        {results.map(({ p, r, m }, i) => (
+          <div key={i} style={{ background: B.black3, border: `1px solid ${r.takeHome === best && income > 0 ? B.red : B.line}`, borderRadius: 14, padding: "16px 16px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+              <Link to={`/provinces/${p.slug}`} style={{ fontSize: 16, fontWeight: 700, color: B.white, textDecoration: "none" }}>{p.name}</Link>
+              {r.takeHome === best && income > 0 && <span style={{ fontSize: 11.5, fontWeight: 700, color: B.white, background: B.red, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>KEEPS MOST</span>}
+            </div>
+            <div style={{ fontSize: 12.5, color: B.gray, marginTop: 10 }}>Take-home pay</div>
+            <div style={{ fontSize: 28, fontWeight: 800, color: B.white, fontVariantNumeric: "tabular-nums" }}>{dollars(r.takeHome)}</div>
+            <div style={{ fontSize: 13, color: B.gray, marginBottom: 10 }}>{dollars(r.takeHome / 12)} a month · {r.takeHome === best ? "best of the three" : `${dollars(best - r.takeHome)} less a year`}</div>
+            {line("Federal income tax", dollars(r.federal))}
+            {line(`${p.kind === "territory" ? "Territorial" : "Provincial"} income tax${p.code === "ON" ? " + health premium" : ""}`, dollars(r.provincial))}
+            {line(p.code === "QC" ? "QPP contributions" : "CPP contributions", dollars(r.pension))}
+            {line(p.code === "QC" ? "EI + QPIP premiums" : "EI premiums", dollars(r.insurance))}
+            {line("Total deductions", dollars(r.total))}
+            {line("Average rate (all deductions)", pct(r.avgRate))}
+            {line("Income tax on your next $100", dollars(m))}
+          </div>
+        ))}
+      </div>
+
+      <details style={{ marginTop: 18 }}>
+        <summary style={{ cursor: "pointer", color: B.redLink, fontWeight: 600, fontSize: 14.5 }}>Compare all 13 at {dollars(income)}</summary>
+        <div style={{ marginTop: 12 }}>
+          <Table head={["Province / territory", "Take-home pay", "Income tax", "Total deductions", "vs the best"]}
+            rows={all.map(({ p, r }) => [linkCell(p), dollars(r.takeHome), dollars(r.federal + r.provincial), dollars(r.total), r.takeHome === all[0].r.takeHome ? "Best" : dollars(r.takeHome - all[0].r.takeHome)])} />
+        </div>
+      </details>
+
+      <p style={{ ...para, fontSize: 12.5, color: B.gray, margin: "16px 0 8px" }}>
+        {TAX_YEAR} estimate for employment income: single, under 65, basic personal amounts and the CPP/QPP, EI and Canada employment credits only. Uses the CRA's {TAX_YEAR} payroll formulas on a yearly basis (Revenu Québec's figures for Quebec), including Ontario's surtax, health premium and tax reduction and Quebec's federal abatement. Other low-income reductions (for example BC's), RRSP deductions and other credits aren't included, so your own return can differ. Not tax advice.
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px" }}>
+        <SourceLink s={SRC.t4127now} /><SourceLink s={SRC.t4127jul} /><SourceLink s={SRC.cpp} /><SourceLink s={SRC.rq} />
+      </div>
+    </div>
+  );
+}
 
 export function ProvincesHub() {
   usePageMeta(PROVINCES_HUB_META);
@@ -245,7 +336,7 @@ export function ProvincesHub() {
       <PageHead kicker={`EVERY PROVINCE & TERRITORY · ${TAX_YEAR} & ${NEXT_YEAR}`} title={<>{HUB_HEADING.before} <RedWord>{HUB_HEADING.red}</RedWord></>} sub={HUB_SUB} />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
         <nav aria-label="On this page" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-          {[["#compare", "Compare all 13"], ["#next-dollar", "What you'd pay"], ["#save", "Ways to save tax"], ["#investing", "How investments are taxed"], ["#trackers", "Tracker for your goal"], ["#guides", "Province guides"], ["#questions", "Questions"], ["#sources", "Sources"]].map(([href, label]) => (
+          {[["#compare", "Compare all 13"], ["#calculator", "Take-home pay calculator"], ["#next-dollar", "What you'd pay"], ["#save", "Ways to save tax"], ["#investing", "How investments are taxed"], ["#trackers", "Tracker for your goal"], ["#guides", "Province guides"], ["#questions", "Questions"], ["#sources", "Sources"]].map(([href, label]) => (
             <a key={href} href={href} style={{ fontSize: 13, color: B.grayLight, background: B.black2, border: `1px solid ${B.line}`, borderRadius: 999, padding: "6px 13px", textDecoration: "none" }}>{label}</a>
           ))}
         </nav>
@@ -273,6 +364,12 @@ export function ProvincesHub() {
             Single filer, ordinary income, basic personal amounts only. Ontario includes the surtax (that's why it jumps from {pct(combinedRate(on, 60000))} at $60,000 to {pct(combinedRate(on, 150000))} at $150,000) but not the Ontario Health Premium. Estimates, not tax advice.
           </p>
         </Reveal>
+
+        <section id="calculator">
+          <h2 style={h2}>Free take-home pay calculator: compare provinces</h2>
+          <p style={para}>Type your salary and pick three provinces or territories to see how much income tax, CPP or QPP and EI comes off your pay in each, and what you take home. For example, at $50,000 the difference between British Columbia, Alberta and Ontario is a few hundred dollars a year; between Nunavut and Nova Scotia it's over $3,000.</p>
+          <PayCalculator />
+        </section>
 
         <Reveal as="section" id="save">
           <h2 style={h2}>Ways to save tax through investing</h2>
@@ -359,7 +456,7 @@ export function ProvincesHub() {
           <h2 style={h2} id="sources">Sources</h2>
           <p style={para}>Every number on this page comes from an official government source. We check them each year when the new rates come out.</p>
           <ul style={{ ...para, paddingLeft: 20 }}>
-            {[SRC.rates, SRC.t4127, SRC.capGains, SRC.dividends, SRC.t4040, ...SAVE_TIPS.map((t) => t[3]).filter(Boolean)]
+            {[SRC.rates, SRC.t4127, SRC.t4127now, SRC.t4127jul, SRC.cpp, SRC.rq, SRC.capGains, SRC.dividends, SRC.t4040, ...SAVE_TIPS.map((t) => t[3]).filter(Boolean)]
               .filter((x, i, all) => all.findIndex((y) => y[1] === x[1]) === i)
               .map(([label, url]) => (
                 <li key={url} style={{ marginBottom: 6 }}><a href={url} target="_blank" rel="noopener noreferrer" style={{ color: B.grayLight }}>{label}</a></li>
