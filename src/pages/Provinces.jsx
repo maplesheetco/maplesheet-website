@@ -6,8 +6,8 @@ import { CATALOG } from "../trackerPages.js";
 import { PageHead, RedWord, usePageMeta, useJsonLd, Reveal } from "../ui.jsx";
 import { SITE_URL, NOT_FOUND_META } from "../seo.js";
 import {
-  PROVINCES, TAX_YEAR, FEDERAL_BRACKETS, SAMPLE_INCOMES, RRSP_EXAMPLE,
-  combinedRate, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
+  PROVINCES, TAX_YEAR, NEXT_YEAR, FEDERAL_BRACKETS, FEDERAL_BRACKETS_NEXT, SAMPLE_INCOMES, RRSP_EXAMPLE,
+  combinedRate, marginalBands, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
 } from "../provinces.js";
 
 // The /provinces hub and one guide per province/territory. Content lives in
@@ -92,6 +92,56 @@ function provinceGuides(p) {
     ? ["resp-cesg-explained", ...PROVINCE_GUIDES.filter((s) => s !== "resp-cesg-explained")]
     : PROVINCE_GUIDES;
   return order.map((s) => RESOURCES.find((r) => r.slug === s)).filter((r) => r && isLiveArticle(r)).slice(0, 4);
+}
+
+// Every combined-rate band, 2026 and 2027 side by side (only provinces with
+// confirmed 2027 brackets). Rates match line for line between the years, so
+// one table with two income columns reads best.
+function bandLabel(from, to) {
+  if (to === Infinity) return `Over ${money(from)}`;
+  return from === 0 ? `Up to ${money(to)}` : `${money(from + 1)} to ${money(to)}`;
+}
+function MarginalBands({ p }) {
+  const now = marginalBands(p, TAX_YEAR);
+  const next = marginalBands(p, NEXT_YEAR);
+  const together = now.length === next.length && now.every((b, i) => b[2] === next[i][2]);
+  if (!together) {
+    return (
+      <div className="ml-prov-2">
+        {[[TAX_YEAR, now], [NEXT_YEAR, next]].map(([y, bands]) => (
+          <Table key={y} head={[`${y} taxable income`, "Combined rate"]} rows={bands.map(([f, t, r]) => [bandLabel(f, t), pct(r)])} />
+        ))}
+      </div>
+    );
+  }
+  return (
+    <Table head={[`${TAX_YEAR} taxable income`, `${NEXT_YEAR} taxable income`, "Combined marginal rate"]}
+      rows={now.map(([f, t, r], i) => [bandLabel(f, t), bandLabel(next[i][0], next[i][1]), pct(r)])} />
+  );
+}
+
+// Shown right under the rate tables: the rate is only useful once it's
+// applied to your own contributions, which is what the trackers do.
+function TrackerBand({ p, picks }) {
+  const main = picks.find((t) => t.accounts?.some((a) => a === "RRSP" || a === "FHSA")) || picks[0];
+  if (!main) return null;
+  const r80 = combinedRate(p, 80000);
+  return (
+    <div style={{ ...card, marginTop: 22, display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", justifyContent: "space-between", borderColor: B.red }}>
+      <div style={{ flex: "1 1 380px" }}>
+        <div style={{ fontSize: 17, fontWeight: 700, color: B.white, marginBottom: 6 }}>Put your {p.name} rate to work</div>
+        <p style={{ ...para, fontSize: 14.5, margin: 0 }}>
+          At about {pct(r80)}, every $1,000 you put in an RRSP or FHSA on an $80,000 income gives back about {money(r80 * 10)}. The {main.name} keeps your contribution room, deductions and holdings in one Google Sheet, so you always know how much room you have left before you contribute.
+        </p>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: "0 0 auto" }}>
+        <Link to={`/trackers/${main.slug}`} style={{ background: B.red, color: B.white, fontWeight: 700, fontSize: 14.5, padding: "11px 18px", borderRadius: 10, textDecoration: "none", textAlign: "center" }}>
+          See the {main.name.replace(/^Canadian /, "")} · CA${main.price.toFixed(2)}
+        </Link>
+        <Link to="/trackers" style={{ color: B.redLink, fontWeight: 600, fontSize: 13.5, textAlign: "center", textDecoration: "none" }}>Compare all trackers →</Link>
+      </div>
+    </div>
+  );
 }
 
 function SetupSteps({ p }) {
@@ -215,7 +265,9 @@ export function ProvincePage() {
     <div className="ml-fade">
       <ProvStyles />
       <Breadcrumbs items={[["Home", "/"], ["Province Guides", "/provinces"], [p.name]]} />
-      <PageHead kicker={`${p.name.toUpperCase()} · ${p.code}`} title={<>{p.name} tax brackets {TAX_YEAR}, <RedWord>and your tracker</RedWord></>} sub={p.intro} />
+      <PageHead kicker={`${p.name.toUpperCase()} · ${p.code}`} title={p.next
+        ? <>{p.name} tax brackets {TAX_YEAR} & {NEXT_YEAR}, <RedWord>and your tracker</RedWord></>
+        : <>{p.name} tax brackets {TAX_YEAR}, <RedWord>and your tracker</RedWord></>} sub={p.intro} />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
         <div className="ml-prov-stats">
           {[[pct(p.brackets[0][1]), `Lowest ${level} rate`], [String(p.brackets.length), `${p.kind === "territory" ? "Territorial" : "Provincial"} tax brackets`], [pct(topRate(p)), "Top combined rate"]].map(([v, l]) => (
@@ -236,6 +288,28 @@ export function ProvincePage() {
           </p>
         </section>
 
+        {p.next && (
+          <section>
+            <h2 style={h2}>{NEXT_YEAR} {p.name} tax brackets</h2>
+            <p style={para}>{p.next.note}</p>
+            <Table head={["Taxable income", `${p.name} rate ${NEXT_YEAR}`]} rows={bracketRows(p.next.brackets).map(([l, r]) => [l, pct(r)])} />
+            <p style={{ ...para, fontSize: 13.5, marginTop: 10 }}>
+              Federal {NEXT_YEAR}: {bracketRows(FEDERAL_BRACKETS_NEXT).map(([l, r]) => `${pct(r)} ${l.replace(/^(\$)/, "from $1").replace(/^Up/, "up").replace(/^Over/, "over")}`).join(", ")} (indexed 2.6% by the CRA).
+            </p>
+          </section>
+        )}
+
+        {p.next && (
+          <section>
+            <h2 style={h2}>{p.name} marginal tax rates, {TAX_YEAR} and {NEXT_YEAR}</h2>
+            <p style={para}>Your marginal rate is the federal plus {level} tax on your next dollar of ordinary income (salary, interest, RRSP withdrawals). It's also the rate an RRSP or FHSA deduction saves you. Every band, including the lines where only the federal brackets change:</p>
+            <MarginalBands p={p} />
+            <p style={{ ...para, fontSize: 13.5, marginTop: 10 }}>
+              Ordinary income, single filer, income above the basic personal amounts. Includes the federal basic personal amount phase-out above {money(FEDERAL_BRACKETS[2][0])} ({money(FEDERAL_BRACKETS_NEXT[2][0])} in {NEXT_YEAR}){p.bpaPhaseOut ? ` and the ${p.name} basic personal amount clawback between ${money(p.bpaPhaseOut.from)} and ${money(p.bpaPhaseOut.to)}` : ""}. Capital gains and dividends are taxed at lower rates.
+            </p>
+          </section>
+        )}
+
         <section>
           <h2 style={h2}>Your real rate: federal + {level} combined</h2>
           <Table head={["Taxable income", "Combined marginal rate", `A ${money(RRSP_EXAMPLE)} RRSP contribution saves about`]}
@@ -243,6 +317,7 @@ export function ProvincePage() {
           <p style={{ ...para, fontSize: 13.5, marginTop: 10 }}>
             Single filer, ordinary income, basic personal amounts only, and a contribution that stays inside one bracket. The same rate applies to an FHSA deduction. Estimates, not tax advice.
           </p>
+          <TrackerBand p={p} picks={picks} />
         </section>
 
         <section>
@@ -300,7 +375,7 @@ export function ProvincePage() {
             ))}
           </div>
           <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 24 }}>
-            Rates from KPMG's {TAX_YEAR} federal and provincial/territorial tax tables, checked November {TAX_YEAR}. General education only, not tax advice. Confirm your own figures with the CRA{p.quebec ? " and Revenu Québec" : ""} or a tax professional. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.
+            Rates from KPMG's {TAX_YEAR} federal and provincial/territorial tax tables, checked November {TAX_YEAR}.{p.next ? ` ${NEXT_YEAR} figures from the CRA's ${NEXT_YEAR} indexation and TaxTips.ca, checked December ${TAX_YEAR}.` : ""} General education only, not tax advice. Confirm your own figures with the CRA{p.quebec ? " and Revenu Québec" : ""} or a tax professional. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.
           </p>
         </section>
       </div>

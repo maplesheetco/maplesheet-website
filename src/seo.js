@@ -91,7 +91,7 @@ export const PAGES_UPDATED = {
   "/": "2026-12-21",
   "/trackers": "2026-11-30",
   trackerPages: "2026-12-21",
-  provinces: "2026-11-30",
+  provinces: "2026-12-22",
 };
 
 // "TFSA + RRSP Tracker" -> "TFSA + RRSP Tracker Spreadsheet | Google Sheets",

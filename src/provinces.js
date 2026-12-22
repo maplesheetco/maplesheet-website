@@ -22,6 +22,19 @@ export const FEDERAL_BRACKETS = [
   [58523, 14], [117045, 20.5], [181440, 26], [258482, 29], [Infinity, 33],
 ];
 
+// 2027: the CRA indexed the federal brackets by 2.6% (published late Nov
+// 2026; MoneySense, Dec 3 2026). Provinces that have their 2027 brackets
+// confirmed carry a `next` field below; the others show 2026 only.
+export const NEXT_YEAR = 2027;
+export const FEDERAL_BRACKETS_NEXT = [
+  [60044, 14], [120088, 20.5], [186157, 26], [265203, 29], [Infinity, 33],
+];
+
+// Federal basic personal amount: the extra part (max - min) is phased out
+// between the top of the 26% bracket and the start of the 33% bracket,
+// which adds about 0.29% to the marginal rate in that range.
+const FEDERAL_BPA = { [TAX_YEAR]: [16452, 14829], [NEXT_YEAR]: [16879, 15214] };
+
 // Sample incomes shown in each page's "your real rate" table. Kept under
 // $181,440 so the federal basic-personal-amount phase-out (which nudges the
 // federal rate a little above 29% between $181,440 and $258,482) doesn't
@@ -52,6 +65,39 @@ export function topRate(p) {
   return Math.round((fed + prov) * 100) / 100;
 }
 
+// Every combined marginal rate band for one year: [from, to, rate %].
+// Unlike combinedRate() this includes the federal basic-personal-amount
+// phase-out (and a province's own, e.g. Manitoba), so it matches published
+// tables (TaxTips.ca) line for line. Only used for provinces without a
+// surtax or abatement (not Ontario or Quebec), and only above the basic
+// personal amounts. Ordinary income, net income = taxable income.
+export function marginalBands(p, year = TAX_YEAR) {
+  const next = year === NEXT_YEAR;
+  const fed = next ? FEDERAL_BRACKETS_NEXT : FEDERAL_BRACKETS;
+  const prov = next ? p.next.brackets : p.brackets;
+  const [bpaMax, bpaMin] = FEDERAL_BPA[year];
+  const phaseFrom = fed[2][0], phaseTo = fed[3][0];
+  const r2 = (n) => Math.round(n * 100) / 100; // published tables round each part
+  const fedPhase = r2((14 * (bpaMax - bpaMin)) / (phaseTo - phaseFrom));
+  const po = p.bpaPhaseOut;
+  const provPhase = po ? r2((po.rate * po.amount) / (po.to - po.from)) : 0;
+  const cuts = new Set([0, ...fed.map(([u]) => u), ...prov.map(([u]) => u)]);
+  if (po) { cuts.add(po.from); cuts.add(po.to); }
+  const points = [...cuts].filter((n) => n !== Infinity).sort((a, b) => a - b);
+  const bands = [];
+  points.forEach((from, i) => {
+    const to = points[i + 1] ?? Infinity;
+    const x = to === Infinity ? from + 1 : (from + to) / 2;
+    let r = rateAt(fed, x) + rateAt(prov, x);
+    if (x > phaseFrom && x < phaseTo) r += fedPhase;
+    if (po && x > po.from && x < po.to) r += provPhase;
+    r = Math.round(r * 100) / 100;
+    const last = bands[bands.length - 1];
+    if (last && last[2] === r) last[1] = to; else bands.push([from, to, r]);
+  });
+  return bands;
+}
+
 // Tracker slugs (see src/trackerPages.js) suggested on each page.
 const RRSP = "rrsp-multi-brokerage";
 const FHSA = "fhsa-multi-brokerage";
@@ -74,6 +120,11 @@ export const PROVINCES = [
       { h: "A big jump in the middle brackets", body: "BC's rate climbs from 7.70% to 10.50% just above $100,728. If your income is near that line, an RRSP or FHSA contribution that brings your taxable income back under it is worth noticeably more." },
     ],
     picks: [RESP, FAMILY, RRSP],
+    // BC Budget 2026 paused bracket indexation for 2027-2030 (gov.bc.ca).
+    next: {
+      brackets: [[50363, 5.6], [100728, 7.7], [115648, 10.5], [140430, 12.29], [190405, 14.7], [265545, 16.8], [Infinity, 20.5]],
+      note: "BC's 2027 brackets are exactly the same as 2026. BC Budget 2026 paused indexing for the 2027 to 2030 tax years, so the thresholds don't rise with inflation. The federal brackets do rise by 2.6%, which nudges a few combined-rate lines up.",
+    },
     faqs: [
       ["Did BC tax go up in 2026?", "For most people, slightly. The lowest BC rate rose from 5.06% to 5.60% for 2026, which applies to the first $50,363 of taxable income. The higher brackets kept their rates."],
       ["Can my child get the BC RESP grant?", "If the child was born in 2006 or later and lives in BC, yes. The $1,200 BCTESG is applied for through an RESP provider between the child's 6th and 9th birthdays, and no contribution is required."],
@@ -104,6 +155,11 @@ export const PROVINCES = [
       { h: "A good province for planning", body: "With so few bracket changes, it's easy to estimate what an RRSP or FHSA contribution is worth. Just read your rate off the table on this page." },
     ],
     picks: [RRSP_FHSA, TFSA_RRSP, FAMILY],
+    // Saskatchewan indexes with the federal factor: 2.6% for 2027 (TaxTips.ca).
+    next: {
+      brackets: [[55950, 10.5], [159856, 12.5], [Infinity, 14.5]],
+      note: "Saskatchewan's rates stay at 10.5%, 12.5% and 14.5% for 2027. The thresholds rise 2.6% for inflation, to $55,950 and $159,856, so a little more of your income is taxed at the lower rates.",
+    },
     faqs: [
       ["How many tax brackets does Saskatchewan have?", "Three for 2026: 10.5% up to $54,532, 12.5% up to $155,805, and 14.5% above that."],
       ["Is there a Saskatchewan RESP grant?", "Not right now. The Saskatchewan Advantage Grant for Education Savings (SAGES) has been suspended since 2018, so Saskatchewan RESPs get the federal CESG only."],
@@ -119,6 +175,14 @@ export const PROVINCES = [
       { h: "No provincial RESP grant", body: "Manitoba doesn't add its own RESP grant. Families get the federal CESG of 20% on the first $2,500 a year per child." },
     ],
     picks: [RRSP, RRSP_FHSA, SPOUSAL],
+    // Still not indexed for 2027 (TaxTips.ca, Dec 2026). Manitoba's basic
+    // personal amount ($15,780) is clawed back between $200,000 and $400,000
+    // of net income, which raises the marginal rate in that range.
+    bpaPhaseOut: { from: 200000, to: 400000, amount: 15780, rate: 10.8 },
+    next: {
+      brackets: [[47000, 10.8], [100000, 12.75], [Infinity, 17.4]],
+      note: "Manitoba's 2027 brackets are the same as 2026, with the same 10.8%, 12.75% and 17.4% rates. The province is still not indexing them for inflation. Only the federal brackets move, up 2.6%.",
+    },
     faqs: [
       ["When does Manitoba's top tax rate start?", "At $100,000 of taxable income for 2026. Income above that is taxed at 17.4% by Manitoba, plus the federal rate."],
       ["Why haven't Manitoba's brackets changed?", "Manitoba paused bracket indexation starting with the 2025 tax year, so the thresholds stayed at $47,000 and $100,000 for 2026."],
@@ -280,6 +344,17 @@ export function provinceMeta(p) {
   const short = `${p.name} Tax Brackets ${TAX_YEAR} & Combined Rates`;
   const level = p.kind === "territory" ? "territorial" : "provincial";
   const r80 = combinedRate(p, 80000);
+  if (p.next) {
+    // Provinces with confirmed 2027 brackets: searchers type "<province> tax
+    // brackets 2026", "... 2027" and "<province> marginal tax rates".
+    const label = p.code === "BC" ? "BC" : p.name;
+    const bands = marginalBands(p);
+    const same = JSON.stringify(p.next.brackets) === JSON.stringify(p.brackets);
+    return {
+      title: `${label} Tax Brackets & Marginal Tax Rates ${TAX_YEAR} & ${NEXT_YEAR}`,
+      description: `${p.name} ${TAX_YEAR} & ${NEXT_YEAR}: ${p.brackets.length > 4 ? `${p.brackets.length} ${level} brackets from ${pctText(p.brackets[0][1])} to ${pctText(p.brackets[p.brackets.length - 1][1])}` : `${p.brackets.map(([, r]) => pctText(r)).join(", ")} ${level} brackets`} (${same ? `unchanged for ${NEXT_YEAR}` : `indexed 2.6% for ${NEXT_YEAR}`}), combined rates from ${pctText(bands[0][2])} to ${pctText(Math.max(...bands.map((b) => b[2])))}, and what an RRSP saves.`,
+    };
+  }
   return {
     title: long.length <= 60 ? long : short.length <= 60 ? short : `${p.name} Tax Brackets ${TAX_YEAR}`,
     // Real numbers in the snippet: searchers can see the answer is here.
@@ -307,6 +382,15 @@ export function provinceFaqs(p) {
     [`How much does a ${money(RRSP_EXAMPLE)} RRSP contribution save in ${p.name}?`,
       `About ${money((RRSP_EXAMPLE * r80) / 100)} at $80,000 of taxable income and about ${money((RRSP_EXAMPLE * r120) / 100)} at $120,000, if the deduction stays within one bracket. An FHSA deduction saves the same amount.`],
   ];
+  if (p.next) {
+    let f2 = 0;
+    const list2 = p.next.brackets.map(([upTo, rate]) => {
+      const part = upTo === Infinity ? `${pctText(rate)} over ${money(f2)}` : `${pctText(rate)} ${f2 === 0 ? "up to" : "to"} ${money(upTo)}`;
+      f2 = upTo;
+      return part;
+    }).join(", ");
+    auto.splice(1, 0, [`What are the ${NEXT_YEAR} ${p.name} tax brackets?`, `${p.next.note} The ${NEXT_YEAR} ${level} brackets: ${list2}.`]);
+  }
   return [...auto, ...p.faqs];
 }
 
