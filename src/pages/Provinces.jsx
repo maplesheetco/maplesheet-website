@@ -176,9 +176,8 @@ function ProvStyles() {
         .ml-prov-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
         .ml-prov-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
         .ml-prov-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
-        .ml-calc-inputs { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 12px; }
-        @media (max-width: 860px) { .ml-prov-3 { grid-template-columns: 1fr; } .ml-calc-inputs { grid-template-columns: 1fr 1fr; } }
-        @media (max-width: 480px) { .ml-calc-inputs { grid-template-columns: 1fr; } }
+        .ml-calc-inputs { display: grid; grid-template-columns: minmax(0, 360px); gap: 12px; }
+        @media (max-width: 860px) { .ml-prov-3 { grid-template-columns: 1fr; } }
         @media (max-width: 700px) { .ml-prov-2, .ml-prov-stats { grid-template-columns: 1fr; } }
       `}</style>
   );
@@ -263,14 +262,6 @@ function PayCalculator() {
             onBlur={() => setRaw(income.toLocaleString("en-CA"))}
             style={{ ...inputStyle, marginTop: 6, fontWeight: 700 }} />
         </label>
-        {picks.map((slug, i) => (
-          <label key={i} style={{ fontSize: 13, color: B.gray, display: "block" }}>
-            Province {i + 1}
-            <select value={slug} aria-label={`Province ${i + 1}`} onChange={(e) => setPicks(picks.map((x, j) => (j === i ? e.target.value : x)))} style={{ ...inputStyle, marginTop: 6 }}>
-              {PROVINCES.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
-            </select>
-          </label>
-        ))}
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
         {[40000, 50000, 75000, 100000, 150000].map((n) => (
@@ -282,8 +273,12 @@ function PayCalculator() {
       <div className="ml-prov-3" style={{ marginTop: 18 }}>
         {results.map(({ p, r, m }, i) => (
           <div key={i} style={{ background: B.black3, border: `1px solid ${r.takeHome === best && income > 0 ? B.red : B.line}`, borderRadius: 14, padding: "16px 16px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-              <Link to={`/provinces/${p.slug}`} style={{ fontSize: 16, fontWeight: 700, color: B.white, textDecoration: "none" }}>{p.name}</Link>
+            <select value={picks[i]} aria-label={`Province ${i + 1}`} onChange={(e) => setPicks(picks.map((x, j) => (j === i ? e.target.value : x)))}
+              style={{ ...inputStyle, fontSize: 17, fontWeight: 700, padding: "10px 12px", background: B.black2, cursor: "pointer" }}>
+              {PROVINCES.map((o) => <option key={o.slug} value={o.slug}>{o.name}</option>)}
+            </select>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 8, minHeight: 22 }}>
+              <Link to={`/provinces/${p.slug}`} style={{ fontSize: 12.5, color: B.redLink, fontWeight: 600, textDecoration: "none" }}>{p.name} guide →</Link>
               {r.takeHome === best && income > 0 && <span style={{ fontSize: 11.5, fontWeight: 700, color: B.white, background: B.red, borderRadius: 6, padding: "2px 7px", whiteSpace: "nowrap" }}>KEEPS MOST</span>}
             </div>
             <div style={{ fontSize: 12.5, color: B.gray, marginTop: 10 }}>Take-home pay</div>
@@ -367,7 +362,7 @@ export function ProvincesHub() {
 
         <section id="calculator">
           <h2 style={h2}>Free take-home pay calculator: compare provinces</h2>
-          <p style={para}>Type your salary and pick three provinces or territories to see how much income tax, CPP or QPP and EI comes off your pay in each, and what you take home. For example, at $50,000 the difference between British Columbia, Alberta and Ontario is a few hundred dollars a year; between Nunavut and Nova Scotia it's over $3,000.</p>
+          <p style={para}>Type your salary, then use the dropdown at the top of each column to pick a province or territory. The deductions update right away, so you can see how much income tax, CPP or QPP and EI comes off your pay in each, and what you take home. For example, at $50,000 the difference between British Columbia, Alberta and Ontario is a few hundred dollars a year; between Nunavut and Nova Scotia it's over $3,000.</p>
           <PayCalculator />
         </section>
 
