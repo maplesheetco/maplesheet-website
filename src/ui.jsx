@@ -438,6 +438,7 @@ export function Nav() {
     { to: "/trackers", label: "Trackers" },
     { to: "/tools", label: "Free Tools" },
     { to: "/resources", label: "Resources" },
+    { to: "/provinces", label: "Canadian Tax Guide" },
     { to: "/about", label: "About" },
     { to: "/contact", label: "Contact" },
   ];
@@ -588,7 +589,7 @@ export function Footer() {
           <NavLink to="/trackers" style={FOOT_LINK_STYLE}>Trackers</NavLink>
           <NavLink to="/tools" style={FOOT_LINK_STYLE}>Free Tools</NavLink>
           <NavLink to="/resources" style={FOOT_LINK_STYLE}>Resources</NavLink>
-          <NavLink to="/provinces" style={FOOT_LINK_STYLE}>Province Guides</NavLink>
+          <NavLink to="/provinces" style={FOOT_LINK_STYLE}>Canadian Tax Guide</NavLink>
         </FootCol>
 
         <FootCol heading="Company">

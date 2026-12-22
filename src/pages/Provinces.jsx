@@ -8,6 +8,7 @@ import { SITE_URL, NOT_FOUND_META } from "../seo.js";
 import {
   PROVINCES, TAX_YEAR, NEXT_YEAR, FEDERAL_BRACKETS, FEDERAL_BRACKETS_NEXT, SAMPLE_INCOMES, RRSP_EXAMPLE,
   combinedRate, marginalBands, hasBands, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
+  HUB_INCOMES, topRateFrom, hubFaqs, DIVIDENDS,
 } from "../provinces.js";
 
 // The /provinces hub and one guide per province/territory. Content lives in
@@ -181,62 +182,163 @@ function ProvStyles() {
   );
 }
 
+// Visible heading of the /provinces hub. Kept here so it's one edit if Lino
+// picks other wording (the Google title is PROVINCES_HUB_META).
+const HUB_HEADING = { before: "Canadian Tax Guide", red: "by Province" };
+const HUB_SUB = `See your ${TAX_YEAR} and ${NEXT_YEAR} tax rates, what an RRSP or FHSA saves you, and the tracker that fits. Your TFSA, RRSP, FHSA and RESP rules are the same everywhere in Canada. Your income tax isn't, and that's what decides how much each account is worth to you.`;
+
+// One tracker per goal, shown as buttons on the hub.
+const HUB_GOALS = [
+  ["A bigger tax refund", "Track RRSP room, deductions and holdings across every brokerage, so you can contribute right up to your limit.", "rrsp-multi-brokerage"],
+  ["Your first home", "RRSP and FHSA together: two deductions, plus the Home Buyers' Plan, in one sheet.", "rrsp-fhsa-multi-brokerage"],
+  ["Your kids' education", "RESP contributions, the CESG and any provincial grant, per child.", "resp-multi-brokerage"],
+  ["Tax-free and tax-deferred growth", "Both TFSA room and RRSP room, so you can pick the right account for each dollar.", "tfsa-rrsp-multi-brokerage"],
+  ["A taxable (non-registered) account", "Adjusted cost base, capital gains and dividends, the income your province's rates apply to.", "margin-cash-multi-brokerage"],
+  ["Everything in one place", "All six account types across every brokerage, in one Google Sheet.", "ultimate-multi-brokerage"],
+];
+
+// "Ways to save tax through investing": short cards, each linking the full
+// guide (link shown only once that guide is live).
+const SAVE_TIPS = [
+  ["RRSP deduction", `Every dollar you contribute comes off your taxable income, so it saves your marginal rate from the table above. The limit is $33,810 for ${TAX_YEAR} (or 18% of last year's earned income, if lower), and contributions made in the first 60 days of ${NEXT_YEAR} still count for ${TAX_YEAR}.`, "rrsp-deduction-limit-vs-contribution-room"],
+  ["FHSA deduction", "If you're saving for your first home, the FHSA is deductible like an RRSP and tax-free when you withdraw for the purchase. $8,000 a year, $40,000 lifetime, and it must go in by December 31 to count for that year.", "fhsa-guide"],
+  ["TFSA tax-free growth", `No deduction, but interest, dividends and gains are never taxed, and withdrawals don't count as income. Room is $7,000 for ${TAX_YEAR} and $7,500 for ${NEXT_YEAR}, and unused room carries forward.`, "tfsa-contribution-room-2026"],
+  ["RESP grants", "The federal CESG adds 20% on the first $2,500 a year per child (up to $500 a year, $7,200 lifetime). BC and Quebec add their own grants on top. It's free money rather than a tax saving, but few places pay a better return.", "resp-cesg-explained"],
+  ["Spousal RRSP", "The higher earner contributes and takes the deduction at their higher rate, and the money is later taxed in the lower-income spouse's hands. Withdrawals within three calendar years of a contribution are taxed back to the contributor.", "spousal-rrsp-income-splitting"],
+  ["Tax-loss selling", "Selling an investment at a loss in a taxable account lets you use that loss against capital gains this year, the past three years, or any future year. Don't buy it back within 30 days, or the superficial loss rule cancels the loss.", "tax-loss-selling-canada-superficial-loss-rule"],
+  ["Deductible investing costs", "Interest on money borrowed to invest in a taxable account (to earn income) and fees for managing a non-registered account can be claimed as carrying charges. Fees and interest for a TFSA or RRSP can't.", "investments-tax-deductible-canada-rrsp-fhsa"],
+  ["The right holding in the right account", "Because each kind of income is taxed differently, many investors hold interest-paying and US dividend investments in an RRSP, and Canadian dividend stocks in a taxable account, where the dividend tax credit applies.", "rrsp-vs-tfsa-taxes-investment-growth"],
+];
+
+const cardTitle = { fontSize: 17, fontWeight: 700, color: B.white, margin: "0 0 8px" };
+const linkCell = (p) => <Link key={p.slug} to={`/provinces/${p.slug}`} style={{ color: B.white, textDecoration: "none", fontWeight: 600 }}>{p.name}</Link>;
+
 export function ProvincesHub() {
   usePageMeta(PROVINCES_HUB_META);
-  const crumbs = [["Home", "/"], ["Province Guides", "/provinces"]];
+  const crumbs = [["Home", "/"], ["Canadian Tax Guide", "/provinces"]];
   useJsonLd(breadcrumbLd(crumbs), "breadcrumbs");
+  const faqs = hubFaqs();
+  useJsonLd(faqLd(faqs), "provinces-faq");
   const groups = [["10 provinces", PROVINCES.filter((p) => p.kind === "province")], ["3 territories", PROVINCES.filter((p) => p.kind === "territory")]];
   const byTop = [...PROVINCES].sort((a, b) => topRate(b) - topRate(a));
+  const goals = HUB_GOALS.map(([goal, why, slug]) => [goal, why, CATALOG.find((t) => t.slug === slug)]).filter((g) => g[2]);
+  const on = provinceBySlug("ontario");
+  const at100 = [...PROVINCES].sort((a, b) => combinedRate(a, 100000) - combinedRate(b, 100000));
   return (
     <div className="ml-fade">
       <ProvStyles />
-      <Breadcrumbs items={[["Home", "/"], ["Province Guides"]]} />
-      <PageHead kicker="EVERY PROVINCE & TERRITORY" title={<>{TAX_YEAR} tax brackets <RedWord>by province</RedWord></>}
-        sub="Your TFSA, RRSP, FHSA and RESP rules are the same everywhere in Canada because the CRA sets them. Your income tax isn't. Pick your province or territory to see its brackets, your real combined rate, what an RRSP contribution saves you there, and how to set it up in your tracker." />
+      <Breadcrumbs items={[["Home", "/"], ["Canadian Tax Guide"]]} />
+      <PageHead kicker={`EVERY PROVINCE & TERRITORY · ${TAX_YEAR} & ${NEXT_YEAR}`} title={<>{HUB_HEADING.before} <RedWord>{HUB_HEADING.red}</RedWord></>} sub={HUB_SUB} />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
-        {groups.map(([label, list]) => (
-          <section key={label}>
-            <h2 style={h2}>{label}</h2>
-            <div className="ml-prov-grid">
-              {list.map((p) => (
-                <Link key={p.slug} to={`/provinces/${p.slug}`} className="ml-card" style={{ ...card, textDecoration: "none", display: "block" }}>
-                  <span style={{ display: "inline-block", fontSize: 12, fontWeight: 700, color: B.white, background: B.black3, border: `1px solid ${B.line}`, borderRadius: 6, padding: "2px 8px", marginBottom: 10 }}>{p.code}</span>
-                  <div style={{ fontSize: 17, fontWeight: 700, color: B.white, marginBottom: 4 }}>{p.name}</div>
-                  <div style={{ fontSize: 13.5, color: B.gray }}>{p.brackets.length} brackets · top combined rate {pct(topRate(p))}</div>
-                  <div style={{ fontSize: 13.5, color: B.redLink, fontWeight: 600, marginTop: 10 }}>Read the guide →</div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ))}
+        <nav aria-label="On this page" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          {[["#compare", "Compare all 13"], ["#next-dollar", "What you'd pay"], ["#save", "Ways to save tax"], ["#investing", "How investments are taxed"], ["#trackers", "Tracker for your goal"], ["#guides", "Province guides"], ["#questions", "Questions"]].map(([href, label]) => (
+            <a key={href} href={href} style={{ fontSize: 13, color: B.grayLight, background: B.black2, border: `1px solid ${B.line}`, borderRadius: 999, padding: "6px 13px", textDecoration: "none" }}>{label}</a>
+          ))}
+        </nav>
 
-        <Reveal as="section">
-          <h2 style={h2}>Combined rates across Canada, {TAX_YEAR}</h2>
-          <p style={para}>Federal plus provincial or territorial rate on the next dollar of ordinary income, for a single filer. Sorted from the highest top rate to the lowest.</p>
-          <Table head={["Province / territory", "At $50,000", "At $80,000", "At $120,000", "Top rate"]}
+        <section id="compare">
+          <h2 style={h2}>Tax rates by province: {TAX_YEAR} and {NEXT_YEAR} compared</h2>
+          <p style={para}>Every province and territory, sorted from the highest top rate to the lowest. The rates themselves don't change between {TAX_YEAR} and {NEXT_YEAR} anywhere in Canada. What changes is where the brackets start, because most provinces raise them for inflation. "Top combined rate" is federal plus {""}provincial or territorial tax on the last dollar of the highest incomes.</p>
+          <Table head={["Province / territory", "Lowest provincial rate", `First bracket ends ${TAX_YEAR}`, `First bracket ends ${NEXT_YEAR}`, "Top combined rate", `Top rate starts (${NEXT_YEAR})`, "Top rate on capital gains"]}
             rows={byTop.map((p) => [
-              <Link key={p.slug} to={`/provinces/${p.slug}`} style={{ color: B.white, textDecoration: "none", fontWeight: 600 }}>{p.name}</Link>,
-              pct(combinedRate(p, 50000)), pct(combinedRate(p, 80000)), pct(combinedRate(p, 120000)), pct(topRate(p)),
+              linkCell(p), pct(p.brackets[0][1]), money(p.brackets[0][0]), money((p.next || p).brackets[0][0]),
+              pct(topRate(p)), money(topRateFrom(p, NEXT_YEAR)), pct(topRate(p) / 2),
             ])} />
+          <p style={{ ...para, fontSize: 13.5, marginTop: 10 }}>
+            Federal brackets: 14% up to {money(FEDERAL_BRACKETS[0][0])} in {TAX_YEAR} ({money(FEDERAL_BRACKETS_NEXT[0][0])} in {NEXT_YEAR}), rising to 33% above {money(FEDERAL_BRACKETS[3][0])} ({money(FEDERAL_BRACKETS_NEXT[3][0])}). Ontario's top rate includes its surtax; Quebec's includes the 16.5% federal abatement. Each province's guide has the full bracket tables for both years.
+          </p>
+        </section>
+
+        <Reveal as="section" id="next-dollar">
+          <h2 style={h2}>What you'd pay on your next dollar</h2>
+          <p style={para}>Your combined marginal rate is the tax on your next dollar of salary, interest or RRSP withdrawals. It's also exactly what an RRSP or FHSA deduction gives back: at 30%, every $1,000 you deduct saves $300. These are {TAX_YEAR} rates, the ones that apply to RRSP contributions you make up to the first 60 days of {NEXT_YEAR}.</p>
+          <Table head={["Province / territory", ...HUB_INCOMES.map((i) => `At ${money(i)}`), `$1,000 RRSP/FHSA saves at ${money(HUB_INCOMES[1])}`]}
+            rows={byTop.map((p) => [linkCell(p), ...HUB_INCOMES.map((i) => pct(combinedRate(p, i))), money(combinedRate(p, HUB_INCOMES[1]) * 10)])} />
+          <p style={{ ...para, fontSize: 13.5, marginTop: 10 }}>
+            Single filer, ordinary income, basic personal amounts only. Ontario includes the surtax (that's why it jumps from {pct(combinedRate(on, 60000))} at $60,000 to {pct(combinedRate(on, 150000))} at $150,000) but not the Ontario Health Premium. Estimates, not tax advice.
+          </p>
         </Reveal>
 
-        <Reveal as="section">
-          <h2 style={h2}>Why your province matters to your tracker</h2>
+        <Reveal as="section" id="save">
+          <h2 style={h2}>Ways to save tax through investing</h2>
+          <p style={para}>These work the same in every province and territory. What your province changes is how much each one is worth: the same {money(5000)} RRSP contribution at $100,000 saves about {money(50 * combinedRate(at100[0], 100000))} in {at100[0].name} and about {money(50 * combinedRate(at100[at100.length - 1], 100000))} in {at100[at100.length - 1].name}. The higher your marginal rate, the bigger the saving.</p>
           <div className="ml-prov-2">
+            {SAVE_TIPS.map(([h, body, slug]) => {
+              const g = RESOURCES.find((r) => r.slug === slug);
+              return (
+                <div key={h} style={card}>
+                  <h3 style={cardTitle}>{h}</h3>
+                  <p style={{ ...para, fontSize: 14.5, margin: 0 }}>{body}</p>
+                  {g && isLiveArticle(g) && <Link to={`/resources/${slug}`} style={{ display: "inline-block", marginTop: 10, fontSize: 13.5, color: B.redLink, fontWeight: 600, textDecoration: "none" }}>Read the guide →</Link>}
+                </div>
+              );
+            })}
+          </div>
+        </Reveal>
+
+        <Reveal as="section" id="investing">
+          <h2 style={h2}>How investment income is taxed in each province</h2>
+          <div className="ml-prov-3">
             <div style={card}>
-              <h3 style={{ fontSize: 17, fontWeight: 700, color: B.white, margin: "0 0 8px" }}>The same everywhere</h3>
-              <p style={{ ...para, margin: 0 }}>TFSA room ($7,000 for 2026), the RRSP limit ($33,810), the FHSA ($8,000 a year, $40,000 lifetime) and the federal CESG on RESPs are set by the CRA. Every MapleSheet tracker works the same in all 13.</p>
+              <h3 style={cardTitle}>Capital gains</h3>
+              <p style={{ ...para, margin: 0 }}>Only half of a capital gain is taxable, so you pay half your marginal rate on it (the planned increase to two-thirds was cancelled in March 2025). At the top, that's {pct(topRate(byTop[byTop.length - 1]) / 2)} in {byTop[byTop.length - 1].name} and {pct(topRate(byTop[0]) / 2)} in {byTop[0].name}. Selling inside a TFSA, RRSP or FHSA isn't taxed at all, which is why tracking your adjusted cost base matters most in a taxable account.</p>
             </div>
             <div style={card}>
-              <h3 style={{ fontSize: 17, fontWeight: 700, color: B.white, margin: "0 0 8px" }}>Different in each province</h3>
-              <p style={{ ...para, margin: 0 }}>Your provincial tax rate, which decides how much an RRSP or FHSA deduction gives back, plus a few local extras such as Quebec's QESI, BC's RESP grant and the northern residents deduction.</p>
+              <h3 style={cardTitle}>Canadian dividends</h3>
+              <p style={{ ...para, margin: 0 }}>Eligible dividends from Canadian companies are grossed up by {DIVIDENDS.eligible.grossUp}%, then earn a federal dividend tax credit of {DIVIDENDS.eligible.fedCredit}% of the grossed-up amount, plus a provincial credit that each province sets. The result is a lower rate than on salary or interest, and dividend rates differ between provinces more than any other kind of income. Non-eligible dividends (mostly from small private companies) get a {DIVIDENDS.nonEligible.grossUp}% gross-up and a smaller credit.</p>
+            </div>
+            <div style={card}>
+              <h3 style={cardTitle}>Interest and US dividends</h3>
+              <p style={{ ...para, margin: 0 }}>Interest from savings, GICs and bonds outside a registered account is taxed at your full marginal rate, the same as salary. US dividends get no Canadian dividend credit and usually lose 15% to US withholding, except in an RRSP, where the tax treaty waives it. Inside a TFSA, none of this is taxed in Canada.</p>
             </div>
           </div>
-          <p style={{ ...para, marginTop: 18 }}>
-            Ready to track it? <Link to="/trackers" style={{ color: B.redLink, fontWeight: 600 }}>Browse all {PRODUCTS.length} trackers →</Link>
-          </p>
-          <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6 }}>Rates from KPMG's {TAX_YEAR} federal and provincial/territorial tax tables. Estimates for general education only, not tax advice. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.</p>
         </Reveal>
+
+        <Reveal as="section" id="trackers">
+          <h2 style={h2}>Pick the tracker for your goal</h2>
+          <p style={para}>Every MapleSheet tracker works the same in all 13 provinces and territories. Choose the goal you're saving for:</p>
+          <div className="ml-prov-3">
+            {goals.map(([goal, why, t]) => (
+              <div key={goal} style={{ ...card, display: "flex", flexDirection: "column" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: B.gray, letterSpacing: "0.06em", marginBottom: 6 }}>IF YOU'RE SAVING FOR</div>
+                <h3 style={{ fontSize: 17, fontWeight: 700, color: B.white, margin: "0 0 6px" }}>{goal}</h3>
+                <p style={{ ...para, fontSize: 14, margin: "0 0 14px", flex: 1 }}>{why}</p>
+                <Link to={`/trackers/${t.slug}`} style={{ background: B.red, color: B.white, fontWeight: 700, fontSize: 14, padding: "10px 14px", borderRadius: 10, textDecoration: "none", textAlign: "center" }}>
+                  {t.name.replace(/^Canadian /, "").replace(/ — .*$/, "").replace(/ Tracker$/, "")} · CA${t.price.toFixed(2)}
+                </Link>
+              </div>
+            ))}
+          </div>
+          <p style={{ ...para, marginTop: 18 }}>
+            Not sure? <Link to="/trackers#picker" style={{ color: B.redLink, fontWeight: 600 }}>Find your tracker in 2 questions →</Link>
+          </p>
+        </Reveal>
+
+        <section id="guides">
+          {groups.map(([label, list], gi) => (
+            <div key={label}>
+              <h2 style={h2}>{gi === 0 ? `Province guides: ${label}` : label}</h2>
+              <div className="ml-prov-grid">
+                {list.map((p) => (
+                  <Link key={p.slug} to={`/provinces/${p.slug}`} className="ml-card" style={{ ...card, textDecoration: "none", display: "block" }}>
+                    <span style={{ display: "inline-block", fontSize: 12, fontWeight: 700, color: B.white, background: B.black3, border: `1px solid ${B.line}`, borderRadius: 6, padding: "2px 8px", marginBottom: 10 }}>{p.code}</span>
+                    <div style={{ fontSize: 17, fontWeight: 700, color: B.white, marginBottom: 4 }}>{p.name}</div>
+                    <div style={{ fontSize: 13.5, color: B.gray }}>{p.brackets.length} brackets · {pct(p.brackets[0][1])} to {pct(topRate(p))} combined top</div>
+                    <div style={{ fontSize: 13.5, color: B.redLink, fontWeight: 600, marginTop: 10 }}>{TAX_YEAR} & {NEXT_YEAR} guide →</div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+
+        <section id="questions">
+          <h2 style={h2}>Questions about tax by province</h2>
+          <Faqs faqs={faqs} />
+          <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 24 }}>
+            {TAX_YEAR} rates from KPMG's federal and provincial/territorial tax tables (checked November {TAX_YEAR}); {NEXT_YEAR} brackets from the CRA's T4127 payroll tables and Finances Québec (checked December {TAX_YEAR}). Dividend gross-up and credit rates from the CRA via TaxTips.ca. General education only, not tax advice. Confirm your own figures with the CRA, Revenu Québec or a tax professional. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.
+          </p>
+        </section>
       </div>
     </div>
   );
@@ -246,7 +348,7 @@ export function ProvincePage() {
   const { slug } = useParams();
   const p = provinceBySlug(slug);
   usePageMeta(p ? provinceMeta(p) : { ...NOT_FOUND_META, noindex: true });
-  const crumbs = p ? [["Home", "/"], ["Province Guides", "/provinces"], [p.name, `/provinces/${p.slug}`]] : [];
+  const crumbs = p ? [["Home", "/"], ["Canadian Tax Guide", "/provinces"], [p.name, `/provinces/${p.slug}`]] : [];
   useJsonLd(p ? breadcrumbLd(crumbs) : null, "breadcrumbs");
   const faqs = p ? provinceFaqs(p) : [];
   useJsonLd(p ? faqLd(faqs) : null, "province-faq");
@@ -254,7 +356,7 @@ export function ProvincePage() {
     return (
       <div style={{ maxWidth: 700, margin: "0 auto", padding: "80px 24px", textAlign: "center" }}>
         <h1 style={{ color: B.white }}>Guide not found</h1>
-        <Link to="/provinces" style={{ color: B.redLink }}>See all province guides →</Link>
+        <Link to="/provinces" style={{ color: B.redLink }}>See the Canadian Tax Guide →</Link>
       </div>
     );
   }
@@ -264,7 +366,7 @@ export function ProvincePage() {
   return (
     <div className="ml-fade">
       <ProvStyles />
-      <Breadcrumbs items={[["Home", "/"], ["Province Guides", "/provinces"], [p.name]]} />
+      <Breadcrumbs items={[["Home", "/"], ["Canadian Tax Guide", "/provinces"], [p.name]]} />
       <PageHead kicker={`${p.name.toUpperCase()} · ${p.code}`} title={p.next
         ? <>{p.name} tax brackets {TAX_YEAR} & {NEXT_YEAR}, <RedWord>and your tracker</RedWord></>
         : <>{p.name} tax brackets {TAX_YEAR}, <RedWord>and your tracker</RedWord></>} sub={p.intro} />
