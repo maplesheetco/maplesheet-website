@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { PageHead, RedWord, usePageMeta, Reveal } from "../ui.jsx";
 import { B } from "../data.js";
 import WealthCalculator from "../WealthCalculator.jsx";
@@ -57,6 +58,11 @@ export default function FreeTools() {
       <PageHead kicker="FREE TOOLS" title={<>What could your money <RedWord>become?</RedWord></>}
         sub="Six free, interactive calculators below — no sign-up. Plus a free Goal Tracker spreadsheet we'll email you a copy of." />
       <div style={{ maxWidth: 1000, margin: "0 auto", padding: "20px 24px 60px" }}>
+        <Link to="/provinces/take-home-pay-calculator" className="ml-card" style={{ display: "block", textDecoration: "none", background: B.black2, border: `1px solid ${B.red}`, borderRadius: 16, padding: "16px 20px", marginBottom: 20 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: B.gray, letterSpacing: "0.06em" }}>NEW · FREE</div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: B.white, margin: "4px 0" }}>Take-home pay calculator by province</div>
+          <div style={{ fontSize: 14, color: B.grayLight }}>Enter your salary and compare income tax, CPP and EI in any 3 provinces side by side. <span style={{ color: B.redLink, fontWeight: 600 }}>Open it →</span></div>
+        </Link>
         <Reveal>
           <WealthCalculator />
         </Reveal>

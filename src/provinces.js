@@ -602,3 +602,10 @@ export function payMarginal(p, income) {
   const a = takeHome(p, income), b = takeHome(p, income + 100);
   return Math.round((b.federal + b.provincial - a.federal - a.provincial) * 100) / 100;
 }
+
+// Stand-alone page for the calculator: /provinces/take-home-pay-calculator.
+export const CALC_SLUG = "take-home-pay-calculator";
+export const CALC_META = {
+  title: `Take-Home Pay Calculator by Province (${TAX_YEAR}) | MapleSheet`,
+  description: `Free ${TAX_YEAR} take-home pay calculator for Canada. Enter your salary and compare income tax, CPP or QPP and EI in any 3 provinces or territories side by side.`,
+};
