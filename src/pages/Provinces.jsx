@@ -9,7 +9,7 @@ import {
   PROVINCES, TAX_YEAR, NEXT_YEAR, FEDERAL_BRACKETS, FEDERAL_BRACKETS_NEXT, SAMPLE_INCOMES, RRSP_EXAMPLE,
   combinedRate, marginalBands, hasBands, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
   HUB_INCOMES, topRateFrom, hubFaqs, DIVIDENDS, takeHome, payMarginal, CALC_SLUG, CALC_META, PAY,
-  rrspSavings, RRSP_RULES, RRSP_CALC_SLUG, RRSP_CALC_META,
+  rrspSavings, RRSP_RULES, RRSP_CALC_SLUG, RRSP_CALC_META, taxRates, RATE_CALC_SLUG, RATE_CALC_META,
 } from "../provinces.js";
 
 // The /provinces hub and one guide per province/territory. Content lives in
@@ -178,6 +178,8 @@ function ProvStyles() {
         .ml-prov-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
         .ml-prov-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
         .ml-calc-inputs { display: grid; grid-template-columns: minmax(0, 360px); gap: 12px; }
+        .ml-rate-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 12px; }
+        @media (max-width: 640px) { .ml-rate-inputs { grid-template-columns: 1fr; } }
         .ml-rrsp-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
         @media (max-width: 760px) { .ml-rrsp-inputs { grid-template-columns: 1fr; } }
         @media (max-width: 860px) { .ml-prov-3 { grid-template-columns: 1fr; } }
@@ -432,6 +434,104 @@ function RrspCalculator({ startProvince = "ontario" }) {
   );
 }
 
+// Free income tax rate calculator: one income + province -> marginal and
+// average rates, bracket, capital gains rate, and all 13 compared.
+function RateCalculator() {
+  const [raw, setRaw] = useState("75,000");
+  const [slug, setSlug] = useState("ontario");
+  const income = Math.min(2000000, Number(String(raw).replace(/[^0-9.]/g, "")) || 0);
+  const p = provinceBySlug(slug);
+  const t = taxRates(p, income);
+  const all = PROVINCES.map((q) => ({ q, t: taxRates(q, income) })).sort((a, b) => a.t.marginal - b.t.marginal);
+  const level = p.kind === "territory" ? "Territorial" : "Provincial";
+  const stat = (label, value, note) => (
+    <div style={{ background: B.black3, border: `1px solid ${B.line}`, borderRadius: 14, padding: "16px 16px" }}>
+      <div style={{ fontSize: 12.5, color: B.gray }}>{label}</div>
+      <div style={{ fontSize: 30, fontWeight: 800, color: B.white, fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      <div style={{ fontSize: 13, color: B.grayLight, lineHeight: 1.5 }}>{note}</div>
+    </div>
+  );
+  return (
+    <div style={{ ...card, padding: "22px 20px", borderColor: B.red }}>
+      <div className="ml-rate-inputs">
+        <label style={{ fontSize: 13, color: B.gray, display: "block" }}>
+          Your {TAX_YEAR} income (before tax)
+          <input inputMode="numeric" value={raw} aria-label="Yearly income"
+            onChange={(e) => setRaw(e.target.value)} onBlur={() => setRaw(income.toLocaleString("en-CA"))}
+            style={{ ...inputStyle, marginTop: 6, fontWeight: 700 }} />
+        </label>
+        <label style={{ fontSize: 13, color: B.gray, display: "block" }}>
+          Province or territory
+          <select value={slug} aria-label="Province or territory" onChange={(e) => setSlug(e.target.value)}
+            style={{ ...inputStyle, marginTop: 6, fontWeight: 700, cursor: "pointer" }}>
+            {PROVINCES.map((o) => <option key={o.slug} value={o.slug}>{o.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+        {[40000, 60000, 75000, 100000, 150000, 250000].map((n) => (
+          <button key={n} type="button" onClick={() => setRaw(n.toLocaleString("en-CA"))}
+            style={{ fontSize: 13, color: income === n ? B.white : B.grayLight, background: income === n ? B.red : B.black3, border: `1px solid ${income === n ? B.red : B.line}`, borderRadius: 999, padding: "6px 13px", cursor: "pointer" }}>{dollars(n)}</button>
+        ))}
+      </div>
+
+      <div className="ml-prov-3" style={{ marginTop: 18 }}>
+        {stat("Marginal tax rate", pct(t.marginal), <>Tax on your next dollar of salary, interest or RRSP withdrawals. Also what each RRSP or FHSA dollar you deduct saves.</>)}
+        {stat("Average tax rate", pct(t.average), <>Your total income tax of {dollars(t.tax)} divided by your income of {dollars(income)}.</>)}
+        {stat("Capital gains rate", pct(t.capitalGains), <>Tax on your next dollar of capital gain outside a TFSA or RRSP (only half of a gain is taxed).</>)}
+      </div>
+      <div className="ml-prov-2" style={{ marginTop: 16 }}>
+        <div style={{ background: B.black3, border: `1px solid ${B.line}`, borderRadius: 14, padding: "14px 16px" }}>
+          {[["Federal income tax", dollars(t.federal)], [`${level} income tax${p.code === "ON" ? " + health premium" : ""}`, dollars(t.provincial)], ["Total income tax", dollars(t.tax)]].map(([a, b]) => (
+            <div key={a} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, color: B.grayLight, padding: "6px 0", borderBottom: `1px solid ${B.line}` }}><span>{a}</span><span style={{ color: B.white, fontVariantNumeric: "tabular-nums" }}>{b}</span></div>
+          ))}
+        </div>
+        <div style={{ background: B.black3, border: `1px solid ${B.line}`, borderRadius: 14, padding: "14px 16px", fontSize: 14, color: B.grayLight, lineHeight: 1.6 }}>
+          At {dollars(income)} you're in the <strong style={{ color: B.white }}>{pct(t.fedRate)}</strong> federal bracket and the <strong style={{ color: B.white }}>{pct(t.provRate)}</strong> {p.name} bracket{p.code === "QC" ? " (federal tax is cut by the 16.5% Quebec abatement)" : p.code === "ON" ? " (plus Ontario's surtax at higher incomes)" : ""}.{" "}
+          <Link to={`/provinces/${p.slug}`} style={{ color: B.redLink, fontWeight: 600 }}>See every {p.name} bracket →</Link>
+        </div>
+      </div>
+
+      <details style={{ marginTop: 18 }}>
+        <summary style={{ cursor: "pointer", color: B.redLink, fontWeight: 600, fontSize: 14.5 }}>Compare all 13 at {dollars(income)}</summary>
+        <div style={{ marginTop: 12 }}>
+          <Table head={["Province / territory", "Marginal rate", "Average rate", "Income tax", "Capital gains rate"]}
+            rows={all.map(({ q, t: x }) => [linkCell(q), pct(x.marginal), pct(x.average), dollars(x.tax), pct(x.capitalGains)])} />
+        </div>
+      </details>
+
+      <p style={{ ...para, fontSize: 12.5, color: B.gray, margin: "16px 0 8px" }}>
+        {TAX_YEAR} estimate for employment income: single, under 65, basic personal amounts and the CPP/QPP, EI and Canada employment credits only. Uses the CRA's {TAX_YEAR} formulas (Revenu Québec's for Quebec), including Ontario's surtax and health premium and Quebec's federal abatement. Dividends are taxed at different rates and aren't shown. Other credits and deductions aren't included, so your own return can differ. Not tax advice.
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px" }}>
+        <SourceLink s={SRC.rates} /><SourceLink s={SRC.t4127now} /><SourceLink s={SRC.capGains} /><SourceLink s={SRC.rq} />
+      </div>
+    </div>
+  );
+}
+
+// Row of the three free calculator pages, shown on the hub and on each
+// calculator page (minus the one you're on).
+const CALCS = [
+  [RATE_CALC_SLUG, "Income tax rate calculator", "Your marginal and average tax rate and tax bracket in any province."],
+  [RRSP_CALC_SLUG, "RRSP tax savings calculator", `How much tax an RRSP contribution saves you. Deadline ${RRSP_RULES.deadline}.`],
+  [CALC_SLUG, "Take-home pay calculator", "Your pay after tax, CPP and EI, in 3 provinces side by side."],
+];
+function CalcCards({ skip }) {
+  return (
+    <div className="ml-prov-3">
+      {CALCS.filter(([slug]) => slug !== skip).map(([slug, name, blurb]) => (
+        <Link key={slug} to={`/provinces/${slug}`} className="ml-card" style={{ ...card, textDecoration: "none", display: "block", borderColor: B.red }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: B.gray, letterSpacing: "0.06em", marginBottom: 6 }}>FREE CALCULATOR</div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: B.white, marginBottom: 6 }}>{name}</div>
+          <div style={{ fontSize: 14, color: B.grayLight, lineHeight: 1.55 }}>{blurb}</div>
+          <div style={{ fontSize: 13.5, color: B.redLink, fontWeight: 600, marginTop: 10 }}>Open it →</div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export function ProvincesHub() {
   usePageMeta(PROVINCES_HUB_META);
   const crumbs = [["Home", "/"], ["Canadian Tax Guide", "/provinces"]];
@@ -450,10 +550,16 @@ export function ProvincesHub() {
       <PageHead kicker={`EVERY PROVINCE & TERRITORY · ${TAX_YEAR} & ${NEXT_YEAR}`} title={<>{HUB_HEADING.before} <RedWord>{HUB_HEADING.red}</RedWord></>} sub={HUB_SUB} />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
         <nav aria-label="On this page" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-          {[["#compare", "Compare all 13"], ["#calculator", "Take-home pay calculator"], ["#next-dollar", "What you'd pay"], ["#save", "Ways to save tax"], ["#investing", "How investments are taxed"], ["#trackers", "Tracker for your goal"], ["#guides", "Province guides"], ["#questions", "Questions"], ["#sources", "Sources"]].map(([href, label]) => (
+          {[["#calculators", "Free calculators"], ["#compare", "Compare all 13"], ["#calculator", "Take-home pay calculator"], ["#next-dollar", "What you'd pay"], ["#save", "Ways to save tax"], ["#investing", "How investments are taxed"], ["#trackers", "Tracker for your goal"], ["#guides", "Province guides"], ["#questions", "Questions"], ["#sources", "Sources"]].map(([href, label]) => (
             <a key={href} href={href} style={{ fontSize: 13, color: B.grayLight, background: B.black2, border: `1px solid ${B.line}`, borderRadius: 999, padding: "6px 13px", textDecoration: "none" }}>{label}</a>
           ))}
         </nav>
+
+        <section id="calculators">
+          <h2 style={h2}>Free Canadian tax calculators</h2>
+          <p style={para}>Three free calculators, each on its own page, built on the CRA's {TAX_YEAR} formulas for all 13 provinces and territories.</p>
+          <CalcCards />
+        </section>
 
         <section id="compare">
           <h2 style={h2}>Tax rates by province: {TAX_YEAR} and {NEXT_YEAR} compared</h2>
@@ -623,6 +729,10 @@ export function TakeHomeCalculatorPage() {
           <Faqs faqs={faqs} />
         </section>
         <section>
+          <h2 style={h2}>More free tax calculators</h2>
+          <CalcCards skip={CALC_SLUG} />
+        </section>
+        <section>
           <h2 style={h2}>Keep your take-home pay working</h2>
           <p style={para}>Once you know what you take home, the next step is putting some of it in the right account. The <Link to={`/provinces/${RRSP_CALC_SLUG}`} style={{ color: B.redLink, fontWeight: 600 }}>RRSP tax savings calculator</Link> shows how much a contribution saves in your province, and every <Link to="/trackers" style={{ color: B.redLink, fontWeight: 600 }}>MapleSheet tracker</Link> keeps your contribution room and holdings in one Google Sheet.</p>
           <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>General education only, not tax advice. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.</p>
@@ -667,6 +777,10 @@ export function RrspCalculatorPage() {
           <p style={para}>Want to see what comes off your paycheque first? Try the <Link to={`/provinces/${CALC_SLUG}`} style={{ color: B.redLink, fontWeight: 600 }}>take-home pay calculator</Link>, or compare every province's rates in the <Link to="/provinces" style={{ color: B.redLink, fontWeight: 600 }}>Canadian Tax Guide</Link>.</p>
         </section>
         <section>
+          <h2 style={h2}>More free tax calculators</h2>
+          <CalcCards skip={RRSP_CALC_SLUG} />
+        </section>
+        <section>
           <h2 style={h2}>RRSP questions</h2>
           <Faqs faqs={faqs} />
         </section>
@@ -685,6 +799,47 @@ export function RrspCalculatorPage() {
             ))}
           </ul>
           <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>Limits and deadline checked against the CRA in December {TAX_YEAR}. Savings are MapleSheet's own estimates from the official rates. General education only, not tax advice. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.</p>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// /provinces/tax-rate-calculator: income tax rate calculator on its own page.
+export function RateCalculatorPage() {
+  usePageMeta(RATE_CALC_META);
+  const crumbs = [["Home", "/"], ["Canadian Tax Guide", "/provinces"], ["Income tax rate calculator", `/provinces/${RATE_CALC_SLUG}`]];
+  useJsonLd(breadcrumbLd(crumbs), "breadcrumbs");
+  const at = (inc) => PROVINCES.map((q) => [q, taxRates(q, inc)]).sort((a, b) => a[1].marginal - b[1].marginal);
+  const r100 = at(100000);
+  const on = taxRates(provinceBySlug("ontario"), 100000);
+  const faqs = [
+    ["What's the difference between marginal and average tax rate?", `Your marginal rate is the tax on your next dollar of income. Your average rate is your total income tax divided by your total income. Because Canada taxes income in brackets, the average is always lower: at $100,000 in Ontario the marginal rate is about ${pct(on.marginal)} but the average is about ${pct(on.average)}.`],
+    [`Which province has the lowest tax rate on $100,000 in ${TAX_YEAR}?`, `At $100,000 the lowest combined marginal rate is in ${r100[0][0].name} (about ${pct(r100[0][1].marginal)}) and the highest is in ${r100[r100.length - 1][0].name} (about ${pct(r100[r100.length - 1][1].marginal)}).`],
+    ["Does moving into a higher bracket mean all my income is taxed more?", "No. Only the dollars above the bracket line are taxed at the higher rate. Everything below it keeps the lower rates, so a raise always leaves you with more money after tax."],
+    ["How are capital gains taxed?", "Only half of a capital gain is taxable, so the rate on a gain is about half your marginal rate. Gains inside a TFSA, RRSP or FHSA aren't taxed when you sell."],
+    ["Why does my marginal rate matter for an RRSP?", `Each dollar you deduct saves tax at your marginal rate, so a higher rate means a bigger refund. Try the RRSP tax savings calculator to see your saving before the ${RRSP_RULES.deadline} deadline.`],
+  ];
+  useJsonLd(faqLd(faqs), "rate-calc-faq");
+  return (
+    <div className="ml-fade">
+      <ProvStyles />
+      <Breadcrumbs items={[["Home", "/"], ["Canadian Tax Guide", "/provinces"], ["Income tax rate calculator"]]} />
+      <PageHead kicker={`FREE CALCULATOR · ${TAX_YEAR}`} title={<>Income tax rate calculator <RedWord>by province</RedWord></>}
+        sub="Enter your income and province to see your marginal and average tax rate, your tax bracket, and how all 13 provinces and territories compare. Every number follows the CRA's official formulas." />
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <section style={{ marginTop: 8 }}>
+          <RateCalculator />
+        </section>
+        <section>
+          <h2 style={h2}>Tax rate questions</h2>
+          <Faqs faqs={faqs} />
+        </section>
+        <section>
+          <h2 style={h2}>More free tax calculators</h2>
+          <CalcCards skip={RATE_CALC_SLUG} />
+          <p style={{ ...para, marginTop: 18 }}>See every bracket for {TAX_YEAR} and {NEXT_YEAR} in the <Link to="/provinces" style={{ color: B.redLink, fontWeight: 600 }}>Canadian Tax Guide</Link>, and keep your TFSA, RRSP and FHSA room in one place with a <Link to="/trackers" style={{ color: B.redLink, fontWeight: 600 }}>MapleSheet tracker</Link>.</p>
+          <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>Rates checked against the CRA in December {TAX_YEAR}. General education only, not tax advice. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.</p>
         </section>
       </div>
     </div>

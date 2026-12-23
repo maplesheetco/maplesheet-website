@@ -9,7 +9,7 @@ import TrackerDetail from "./pages/TrackerDetail.jsx";
 import Resources from "./pages/Resources.jsx";
 import Article from "./pages/Article.jsx";
 import About from "./pages/About.jsx";
-import { ProvincesHub, ProvincePage, TakeHomeCalculatorPage, RrspCalculatorPage } from "./pages/Provinces.jsx";
+import { ProvincesHub, ProvincePage, TakeHomeCalculatorPage, RrspCalculatorPage, RateCalculatorPage } from "./pages/Provinces.jsx";
 import { PROVINCES as PROVINCE_GUIDES } from "./provinces.js";
 import Contact from "./pages/Contact.jsx";
 import Disclaimer from "./pages/Disclaimer.jsx";
@@ -686,6 +686,7 @@ export function Site() {
           <Route path="/provinces" element={<ProvincesHub />} />
           <Route path="/provinces/take-home-pay-calculator" element={<TakeHomeCalculatorPage />} />
           <Route path="/provinces/rrsp-tax-savings-calculator" element={<RrspCalculatorPage />} />
+          <Route path="/provinces/tax-rate-calculator" element={<RateCalculatorPage />} />
           <Route path="/provinces/:slug" element={<ProvincePage />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
