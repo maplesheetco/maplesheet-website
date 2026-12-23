@@ -548,8 +548,11 @@ const ohp = (a) => a <= 20000 ? 0 : a <= 36000 ? Math.min(300, 0.06 * (a - 20000
   : a <= 200000 ? Math.min(750, 600 + 0.25 * (a - 72000)) : Math.min(900, 750 + 0.25 * (a - 200000));
 
 // Everything that comes off a year's pay in province p, from gross
-// employment income. Returns dollars, rounded to cents.
-export function takeHome(p, income) {
+// employment income. Returns dollars, rounded to cents. `rrsp` is an RRSP
+// deduction: it lowers taxable income (and so income tax, the Ontario Health
+// Premium and income-tested amounts) but not CPP/QPP, EI or QPIP, which are
+// worked out on gross pay.
+export function takeHome(p, income, rrsp = 0) {
   const g = Math.max(0, income);
   const qc = p.code === "QC";
   const c = PAY.cpp;
@@ -561,7 +564,7 @@ export function takeHome(p, income) {
   const ei = Math.min(g, PAY.ei.max) * (qc ? PAY.ei.rateQC : PAY.ei.rate) / 100;
   const qpip = qc ? Math.min(g, PAY.qpip.max) * PAY.qpip.rate / 100 : 0;
   // Enhanced CPP/QPP and CPP2/QPP2 are deducted from income.
-  const ti = Math.max(0, g - (pen1 - penBase) - pen2);
+  const ti = Math.max(0, g - (pen1 - penBase) - pen2 - Math.max(0, rrsp));
 
   const [bMax, bMin] = PAY.fedBpa;
   const [f1, f2] = [FEDERAL_BRACKETS[2][0], FEDERAL_BRACKETS[3][0]];
@@ -608,4 +611,34 @@ export const CALC_SLUG = "take-home-pay-calculator";
 export const CALC_META = {
   title: `Take-Home Pay Calculator by Province (${TAX_YEAR}) | MapleSheet`,
   description: `Free ${TAX_YEAR} take-home pay calculator for Canada. Enter your salary and compare income tax, CPP or QPP and EI in any 3 provinces or territories side by side.`,
+};
+
+// ─── RRSP tax savings calculator (/provinces/rrsp-tax-savings-calculator) ─
+// How much income tax an RRSP deduction saves, from takeHome() with and
+// without the deduction. Limits and deadline: CRA "MP, DB, RRSP, DPSP, ALDA,
+// TFSA limits, YMPE and the YAMPE" and "How contributions affect your RRSP
+// deduction limit" (checked Dec 23, 2026). Update every January.
+export const RRSP_RULES = {
+  year: TAX_YEAR,
+  limit: 33810,          // 2026 RRSP dollar limit
+  nextLimit: 35390,      // 2027
+  deadline: "March 1, 2027", // last day to contribute for the 2026 tax year
+  pct: 18,               // % of last year's earned income
+  cushion: 2000,         // over-contribution allowed before the 1%/month tax
+};
+
+export function rrspSavings(p, income, amount) {
+  const a = Math.max(0, Math.min(amount, income));
+  const before = takeHome(p, income), after = takeHome(p, income, a);
+  const r = (n) => Math.round(n * 100) / 100;
+  const federal = r(before.federal - after.federal);
+  const provincial = r(before.provincial - after.provincial);
+  const saved = r(federal + provincial);
+  return { amount: a, federal, provincial, saved, rate: a ? r((saved / a) * 100) : 0, taxBefore: r(before.federal + before.provincial), taxAfter: r(after.federal + after.provincial), netCost: r(a - saved) };
+}
+
+export const RRSP_CALC_SLUG = "rrsp-tax-savings-calculator";
+export const RRSP_CALC_META = {
+  title: `RRSP Tax Savings Calculator by Province (${TAX_YEAR}) | MapleSheet`,
+  description: `Free ${TAX_YEAR} RRSP tax savings calculator for Canada. Enter your income, province and RRSP contribution to see your estimated tax refund. Deadline: ${RRSP_RULES.deadline}.`,
 };

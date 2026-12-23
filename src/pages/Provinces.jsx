@@ -9,6 +9,7 @@ import {
   PROVINCES, TAX_YEAR, NEXT_YEAR, FEDERAL_BRACKETS, FEDERAL_BRACKETS_NEXT, SAMPLE_INCOMES, RRSP_EXAMPLE,
   combinedRate, marginalBands, hasBands, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
   HUB_INCOMES, topRateFrom, hubFaqs, DIVIDENDS, takeHome, payMarginal, CALC_SLUG, CALC_META, PAY,
+  rrspSavings, RRSP_RULES, RRSP_CALC_SLUG, RRSP_CALC_META,
 } from "../provinces.js";
 
 // The /provinces hub and one guide per province/territory. Content lives in
@@ -177,6 +178,8 @@ function ProvStyles() {
         .ml-prov-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
         .ml-prov-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
         .ml-calc-inputs { display: grid; grid-template-columns: minmax(0, 360px); gap: 12px; }
+        .ml-rrsp-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        @media (max-width: 760px) { .ml-rrsp-inputs { grid-template-columns: 1fr; } }
         @media (max-width: 860px) { .ml-prov-3 { grid-template-columns: 1fr; } }
         @media (max-width: 700px) { .ml-prov-2, .ml-prov-stats { grid-template-columns: 1fr; } }
       `}</style>
@@ -223,6 +226,8 @@ const SRC = {
   t4127jul: ["CRA: T4127 July 2026 changes (BC, NL, PEI)", `${CRA}/forms-publications/payroll/t4127-payroll-deductions-formulas/t4127-jul/t4127-jul-payroll-deductions-formulas.html`],
   cpp: ["Canada.ca: CPP contribution rates and limits", "https://www.canada.ca/en/services/benefits/publicpensions/cpp/contributions.html"],
   rq: ["Revenu Québec: principal changes for 2026 (QPP, QPIP, Quebec tax)", "https://www.revenuquebec.ca/en/businesses/source-deductions-and-employer-contributions/employers-principal-changes-for-2027/employers-principal-changes-for-2026-1/"],
+  rrspLimit: ["CRA: RRSP dollar limits (2026 and 2027)", `${CRA}/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html`],
+  rrspDeadline: ["CRA: How contributions affect your RRSP deduction limit (deadline, 18% rule)", `${CRA}/tax/individuals/topics/rrsps-related-plans/contributing-a-rrsp-prpp/contributions-affect-your-rrsp-prpp-deduction-limit.html`],
   t4040: ["CRA: RRSPs and other registered plans (T4040)", `${CRA}/forms-publications/publications/t4040/rrsps-other-registered-plans-retirement.html`],
 };
 function SourceLink({ s: [label, url] }) {
@@ -313,6 +318,120 @@ function PayCalculator() {
   );
 }
 
+// Free RRSP tax savings calculator: income + province + contribution, the
+// tax it saves (from rrspSavings() in src/provinces.js), how the saving
+// changes with the amount, and the same contribution in all 13.
+function RrspCalculator({ startProvince = "ontario" }) {
+  const [rawIncome, setRawIncome] = useState("75,000");
+  const [rawAmount, setRawAmount] = useState("5,000");
+  const [slug, setSlug] = useState(startProvince);
+  const num = (v) => Number(String(v).replace(/[^0-9.]/g, "")) || 0;
+  const income = Math.min(2000000, num(rawIncome));
+  const amount = Math.min(2000000, num(rawAmount));
+  const p = provinceBySlug(slug);
+  const res = rrspSavings(p, income, amount);
+  const room = Math.min(RRSP_RULES.limit, Math.round(income * RRSP_RULES.pct / 100));
+  const steps = [...new Set([1000, 2500, 5000, 10000, 15000, room].filter((a) => a > 0 && a <= income))].sort((a, b) => a - b);
+  const all = PROVINCES.map((q) => ({ q, r: rrspSavings(q, income, amount) })).sort((a, b) => b.r.saved - a.r.saved);
+  const chip = (label, active, onClick) => (
+    <button key={label} type="button" onClick={onClick}
+      style={{ fontSize: 13, color: active ? B.white : B.grayLight, background: active ? B.red : B.black3, border: `1px solid ${active ? B.red : B.line}`, borderRadius: 999, padding: "6px 13px", cursor: "pointer" }}>{label}</button>
+  );
+  const line = (label, v) => (
+    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, color: B.grayLight, padding: "6px 0", borderBottom: `1px solid ${B.line}` }}>
+      <span>{label}</span><span style={{ color: B.white, fontVariantNumeric: "tabular-nums" }}>{v}</span>
+    </div>
+  );
+  const level = p.kind === "territory" ? "Territorial" : "Provincial";
+  return (
+    <div style={{ ...card, padding: "22px 20px", borderColor: B.red }}>
+      <div className="ml-rrsp-inputs">
+        <label style={{ fontSize: 13, color: B.gray, display: "block" }}>
+          Your {TAX_YEAR} income (before tax)
+          <input inputMode="numeric" value={rawIncome} aria-label="Yearly income"
+            onChange={(e) => setRawIncome(e.target.value)} onBlur={() => setRawIncome(income.toLocaleString("en-CA"))}
+            style={{ ...inputStyle, marginTop: 6, fontWeight: 700 }} />
+        </label>
+        <label style={{ fontSize: 13, color: B.gray, display: "block" }}>
+          Province or territory
+          <select value={slug} aria-label="Province or territory" onChange={(e) => setSlug(e.target.value)}
+            style={{ ...inputStyle, marginTop: 6, fontWeight: 700, cursor: "pointer" }}>
+            {PROVINCES.map((o) => <option key={o.slug} value={o.slug}>{o.name}</option>)}
+          </select>
+        </label>
+        <label style={{ fontSize: 13, color: B.gray, display: "block" }}>
+          RRSP contribution you'll deduct
+          <input inputMode="numeric" value={rawAmount} aria-label="RRSP contribution"
+            onChange={(e) => setRawAmount(e.target.value)} onBlur={() => setRawAmount(amount.toLocaleString("en-CA"))}
+            style={{ ...inputStyle, marginTop: 6, fontWeight: 700 }} />
+        </label>
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12, alignItems: "center" }}>
+        <span style={{ fontSize: 12.5, color: B.gray }}>Contribution:</span>
+        {[1000, 2500, 5000, 10000].map((n) => chip(dollars(n), amount === n, () => setRawAmount(n.toLocaleString("en-CA"))))}
+        {room > 0 && chip(`18% of income (${dollars(room)})`, amount === room, () => setRawAmount(room.toLocaleString("en-CA")))}
+      </div>
+
+      <div className="ml-prov-2" style={{ marginTop: 18 }}>
+        <div style={{ background: B.black3, border: `1px solid ${B.red}`, borderRadius: 14, padding: "18px 18px" }}>
+          <div style={{ fontSize: 12.5, color: B.gray }}>Estimated income tax you save</div>
+          <div style={{ fontSize: 34, fontWeight: 800, color: B.white, fontVariantNumeric: "tabular-nums" }}>{dollars(res.saved)}</div>
+          <div style={{ fontSize: 13.5, color: B.grayLight, marginBottom: 12 }}>
+            {res.amount > 0 ? <>That's {pct(res.rate)} of your {dollars(res.amount)} contribution, usually paid back as a tax refund (or a smaller balance owing).</> : "Enter a contribution to see your saving."}
+          </div>
+          {line("Federal tax saved", dollars(res.federal))}
+          {line(`${level} tax saved${p.code === "ON" ? " (incl. health premium)" : ""}`, dollars(res.provincial))}
+          {line("What the contribution really costs you", dollars(res.netCost))}
+        </div>
+        <div style={{ background: B.black3, border: `1px solid ${B.line}`, borderRadius: 14, padding: "18px 18px" }}>
+          <div style={{ fontSize: 12.5, color: B.gray, marginBottom: 6 }}>Your {TAX_YEAR} income tax in {p.name}</div>
+          {line("Without the RRSP deduction", dollars(res.taxBefore))}
+          {line("With the RRSP deduction", dollars(res.taxAfter))}
+          {line("Income tax on your next $100 (before the RRSP)", dollars(payMarginal(p, income)))}
+          <p style={{ fontSize: 13, color: B.grayLight, lineHeight: 1.6, margin: "12px 0 0" }}>
+            Contribute by <strong style={{ color: B.white }}>{RRSP_RULES.deadline}</strong> to deduct it on your {TAX_YEAR} return. The {TAX_YEAR} RRSP limit is {dollars(RRSP_RULES.limit)} ({RRSP_RULES.pct}% of your {TAX_YEAR - 1} earned income, whichever is less), plus any unused room. Your exact limit is on your notice of assessment or CRA My Account.
+          </p>
+        </div>
+      </div>
+
+      {amount > income && income > 0 && (
+        <p style={{ fontSize: 13.5, color: B.white, background: B.black3, border: `1px solid ${B.red}`, borderRadius: 10, padding: "10px 12px", margin: "14px 0 0" }}>
+          The deduction can't be more than your income, so this uses {dollars(res.amount)}.
+        </p>
+      )}
+      {amount > RRSP_RULES.limit && amount <= income && (
+        <p style={{ fontSize: 13.5, color: B.white, background: B.black3, border: `1px solid ${B.red}`, borderRadius: 10, padding: "10px 12px", margin: "14px 0 0" }}>
+          {dollars(amount)} is more than the {TAX_YEAR} limit of {dollars(RRSP_RULES.limit)}. That only works if you have unused room from earlier years. Going more than {dollars(RRSP_RULES.cushion)} over your room costs 1% a month in CRA penalty tax.
+        </p>
+      )}
+
+      {steps.length > 1 && (
+        <div style={{ marginTop: 18 }}>
+          <div style={{ fontSize: 14.5, fontWeight: 700, color: B.white, marginBottom: 4 }}>How the saving changes with the amount ({p.name}, {dollars(income)})</div>
+          <p style={{ fontSize: 13, color: B.gray, margin: "0 0 6px" }}>Each dollar you deduct comes off your highest bracket first, so bigger contributions can drop into a lower bracket and save a little less per dollar.</p>
+          <Table head={["RRSP contribution", "Tax saved", "Saved per $100"]}
+            rows={steps.map((a) => { const x = rrspSavings(p, income, a); return [dollars(a) + (a === room ? " (18%)" : ""), dollars(x.saved), dollars(x.rate)]; })} />
+        </div>
+      )}
+
+      <details style={{ marginTop: 18 }}>
+        <summary style={{ cursor: "pointer", color: B.redLink, fontWeight: 600, fontSize: 14.5 }}>Compare all 13: {dollars(res.amount)} RRSP at {dollars(income)}</summary>
+        <div style={{ marginTop: 12 }}>
+          <Table head={["Province / territory", "Tax saved", "% of contribution", "Real cost"]}
+            rows={all.map(({ q, r }) => [linkCell(q), dollars(r.saved), pct(r.rate), dollars(r.netCost)])} />
+        </div>
+      </details>
+
+      <p style={{ ...para, fontSize: 12.5, color: B.gray, margin: "16px 0 8px" }}>
+        {TAX_YEAR} estimate for employment income: single, under 65, basic personal amounts and the CPP/QPP, EI and Canada employment credits only. Income tax is worked out with the CRA's {TAX_YEAR} formulas (Revenu Québec's for Quebec) with and without the deduction; CPP, EI and QPIP don't change because they're based on your pay, not your taxable income. Other income, credits and benefits (for example the Canada Child Benefit or GST credit, which can also rise when your net income drops) aren't included, so your own refund can differ. Not tax advice.
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px" }}>
+        <SourceLink s={SRC.rrspLimit} /><SourceLink s={SRC.rrspDeadline} /><SourceLink s={SRC.t4127now} /><SourceLink s={SRC.rq} />
+      </div>
+    </div>
+  );
+}
+
 export function ProvincesHub() {
   usePageMeta(PROVINCES_HUB_META);
   const crumbs = [["Home", "/"], ["Canadian Tax Guide", "/provinces"]];
@@ -355,6 +474,9 @@ export function ProvincesHub() {
           <p style={para}>Your combined marginal rate is the tax on your next dollar of salary, interest or RRSP withdrawals. It's also exactly what an RRSP or FHSA deduction gives back: at 30%, every $1,000 you deduct saves $300. These are {TAX_YEAR} rates, the ones that apply to RRSP contributions you make up to the first 60 days of {NEXT_YEAR}.</p>
           <Table head={["Province / territory", ...HUB_INCOMES.map((i) => `At ${money(i)}`), `$1,000 RRSP/FHSA saves at ${money(HUB_INCOMES[1])}`]}
             rows={byTop.map((p) => [linkCell(p), ...HUB_INCOMES.map((i) => pct(combinedRate(p, i))), money(combinedRate(p, HUB_INCOMES[1]) * 10)])} />
+          <p style={{ ...para, marginTop: 14 }}>
+            <Link to={`/provinces/${RRSP_CALC_SLUG}`} style={{ color: B.redLink, fontWeight: 600 }}>Work out your own saving with the RRSP tax savings calculator →</Link>
+          </p>
           <p style={{ ...para, fontSize: 13.5, marginTop: 10 }}>
             Single filer, ordinary income, basic personal amounts only. Ontario includes the surtax (that's why it jumps from {pct(combinedRate(on, 60000))} at $60,000 to {pct(combinedRate(on, 150000))} at $150,000) but not the Ontario Health Premium. Estimates, not tax advice.
           </p>
@@ -483,7 +605,7 @@ export function TakeHomeCalculatorPage() {
     ["Which province has the highest take-home pay on $50,000?", `For ${TAX_YEAR}, ${pay[0][0].name} leaves the most (about ${money(pay[0][1].takeHome)}) and ${pay[pay.length - 1][0].name} the least (about ${money(pay[pay.length - 1][1].takeHome)}).`],
     ["Why is Ontario different?", `Ontario adds a surtax on higher provincial tax and the Ontario Health Premium (up to $900 a year), and both are included here. At $50,000 an Ontario worker takes home about ${money(takeHome(on, 50000).takeHome)}.`],
     ["Why is Quebec different?", `Quebec workers pay QPP instead of CPP (${PAY.qpp.rate}% instead of ${PAY.cpp.rate}%), a lower EI rate plus QPIP premiums, and Quebec income tax filed with Revenu Québec, while their federal tax is cut by the 16.5% Quebec abatement. At $50,000 a Quebec worker takes home about ${money(takeHome(qc, 50000).takeHome)}.`],
-    ["Does an RRSP contribution change my take-home pay?", "It usually doesn't change your paycheque, unless your employer lowers the tax taken at source. It lowers the income tax you owe for the year, so you get the difference back as a refund. The Canadian Tax Guide shows how much each $1,000 saves in your province."],
+    ["Does an RRSP contribution change my take-home pay?", "It usually doesn't change your paycheque, unless your employer lowers the tax taken at source. It lowers the income tax you owe for the year, so you get the difference back as a refund. The free RRSP tax savings calculator on this site shows how much yours would save in your province."],
   ];
   useJsonLd(faqLd(faqs), "calc-faq");
   return (
@@ -502,8 +624,67 @@ export function TakeHomeCalculatorPage() {
         </section>
         <section>
           <h2 style={h2}>Keep your take-home pay working</h2>
-          <p style={para}>Once you know what you take home, the next step is putting some of it in the right account. The <Link to="/provinces" style={{ color: B.redLink, fontWeight: 600 }}>Canadian Tax Guide</Link> shows how much an RRSP or FHSA saves in each province, and every <Link to="/trackers" style={{ color: B.redLink, fontWeight: 600 }}>MapleSheet tracker</Link> keeps your contribution room and holdings in one Google Sheet.</p>
+          <p style={para}>Once you know what you take home, the next step is putting some of it in the right account. The <Link to={`/provinces/${RRSP_CALC_SLUG}`} style={{ color: B.redLink, fontWeight: 600 }}>RRSP tax savings calculator</Link> shows how much a contribution saves in your province, and every <Link to="/trackers" style={{ color: B.redLink, fontWeight: 600 }}>MapleSheet tracker</Link> keeps your contribution room and holdings in one Google Sheet.</p>
           <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>General education only, not tax advice. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.</p>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// /provinces/rrsp-tax-savings-calculator: the RRSP calculator on its own page.
+export function RrspCalculatorPage() {
+  usePageMeta(RRSP_CALC_META);
+  const crumbs = [["Home", "/"], ["Canadian Tax Guide", "/provinces"], ["RRSP tax savings calculator", `/provinces/${RRSP_CALC_SLUG}`]];
+  useJsonLd(breadcrumbLd(crumbs), "breadcrumbs");
+  const on = provinceBySlug("ontario");
+  const at = (inc) => [...PROVINCES].map((q) => [q, rrspSavings(q, inc, 5000)]).sort((a, b) => b[1].saved - a[1].saved);
+  const s75 = at(75000);
+  const low = rrspSavings(on, 40000, 5000), high = rrspSavings(on, 150000, 5000);
+  const guide = (slug, label) => { const g = RESOURCES.find((r) => r.slug === slug); return g && isLiveArticle(g) ? <li key={slug} style={{ marginBottom: 6 }}><Link to={`/resources/${slug}`} style={{ color: B.redLink, fontWeight: 600 }}>{label}</Link></li> : null; };
+  const faqs = [
+    [`What is the RRSP deadline for the ${TAX_YEAR} tax year?`, `${RRSP_RULES.deadline}. Contributions you make from January 1 to ${RRSP_RULES.deadline} can be deducted on your ${TAX_YEAR} return (filed in spring ${TAX_YEAR + 1}) or saved for a later year.`],
+    [`What is the RRSP contribution limit for ${TAX_YEAR}?`, `${money(RRSP_RULES.limit)}, or ${RRSP_RULES.pct}% of your ${TAX_YEAR - 1} earned income if that's less, minus any pension adjustment, plus unused room carried forward from earlier years. For ${TAX_YEAR + 1} the dollar limit rises to ${money(RRSP_RULES.nextLimit)}. Your own limit is printed on your notice of assessment and in CRA My Account.`],
+    ["How much tax will my RRSP contribution save?", `Roughly your marginal tax rate times the amount you deduct. On a $5,000 contribution at $75,000 of income, that's about ${money(s75[0][1].saved)} in ${s75[0][0].name} and about ${money(s75[s75.length - 1][1].saved)} in ${s75[s75.length - 1][0].name}.`],
+    ["Is an RRSP worth it on a lower income?", `It saves less: in Ontario a $5,000 deduction saves about ${money(low.saved)} at $40,000 but about ${money(high.saved)} at $150,000. You don't have to deduct a contribution the year you make it. You can carry the deduction forward to a year when your income (and tax rate) is higher, or use a TFSA first.`],
+    ["Does an RRSP contribution lower CPP or EI?", "No. CPP (QPP in Quebec) and EI premiums are based on your pay, not your taxable income, so an RRSP deduction only lowers income tax. In Ontario it can also lower the Ontario Health Premium, which this calculator includes."],
+    ["Will I get the saving as a refund?", "Usually. If your employer already took tax off your pay, the RRSP deduction means you overpaid, and the CRA refunds the difference after you file. If you owe tax, it lowers the balance instead. You can also ask the CRA (form T1213) to let your employer take less tax off each paycheque."],
+  ];
+  useJsonLd(faqLd(faqs), "rrsp-calc-faq");
+  return (
+    <div className="ml-fade">
+      <ProvStyles />
+      <Breadcrumbs items={[["Home", "/"], ["Canadian Tax Guide", "/provinces"], ["RRSP tax savings calculator"]]} />
+      <PageHead kicker={`FREE CALCULATOR · ${TAX_YEAR} TAX YEAR · DEADLINE ${RRSP_RULES.deadline.toUpperCase()}`} title={<>RRSP tax savings calculator <RedWord>by province</RedWord></>}
+        sub={`Enter your income, your province and how much you'll put in your RRSP. See roughly how much income tax it saves you for ${TAX_YEAR}, and what the contribution really costs after the refund. Every number follows the CRA's official formulas.`} />
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <section style={{ marginTop: 8 }}>
+          <RrspCalculator />
+        </section>
+        <section>
+          <h2 style={h2}>How the RRSP tax saving works</h2>
+          <p style={para}>An RRSP contribution is deducted from your income, so you pay tax as if you earned less. The saving is the tax on the dollars you deduct, at your own federal plus {""}provincial rates. That's why the same contribution is worth more at a higher income and in a higher-tax province. The money isn't tax-free forever: you pay tax when you withdraw it, ideally in retirement when your rate is lower.</p>
+          <p style={para}>Want to see what comes off your paycheque first? Try the <Link to={`/provinces/${CALC_SLUG}`} style={{ color: B.redLink, fontWeight: 600 }}>take-home pay calculator</Link>, or compare every province's rates in the <Link to="/provinces" style={{ color: B.redLink, fontWeight: 600 }}>Canadian Tax Guide</Link>.</p>
+        </section>
+        <section>
+          <h2 style={h2}>RRSP questions</h2>
+          <Faqs faqs={faqs} />
+        </section>
+        <section>
+          <h2 style={h2}>Track your RRSP room and refunds</h2>
+          <p style={para}>The <Link to="/trackers/rrsp-tracker" style={{ color: B.redLink, fontWeight: 600 }}>MapleSheet RRSP Tracker</Link> keeps your deduction limit, contributions and holdings in one Google Sheet, so you always know how much room is left before {RRSP_RULES.deadline}. Investing at more than one brokerage? The <Link to="/trackers/rrsp-multi-brokerage" style={{ color: B.redLink, fontWeight: 600 }}>RRSP Multi-Brokerage Tracker</Link> adds them all up.</p>
+          <ul style={{ ...para, paddingLeft: 20 }}>
+            {guide("rrsp-deduction-limit-vs-contribution-room", "RRSP deduction limit vs contribution room")}
+            {guide("tfsa-vs-rrsp", "TFSA vs RRSP: which comes first?")}
+            {guide("rrsp-vs-fhsa-tax-deductible-contributions", "RRSP vs FHSA: tax-deductible contributions")}
+          </ul>
+          <h2 style={h2}>Sources</h2>
+          <ul style={{ ...para, paddingLeft: 20 }}>
+            {[SRC.rrspLimit, SRC.rrspDeadline, SRC.t4127now, SRC.rq, SRC.t4040].map(([label, url]) => (
+              <li key={url} style={{ marginBottom: 6 }}><a href={url} target="_blank" rel="noopener noreferrer" style={{ color: B.grayLight }}>{label}</a></li>
+            ))}
+          </ul>
+          <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>Limits and deadline checked against the CRA in December {TAX_YEAR}. Savings are MapleSheet's own estimates from the official rates. General education only, not tax advice. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.</p>
         </section>
       </div>
     </div>
@@ -584,6 +765,9 @@ export function ProvincePage() {
             rows={SAMPLE_INCOMES.map((inc) => [money(inc), pct(combinedRate(p, inc)), money((RRSP_EXAMPLE * combinedRate(p, inc)) / 100)])} />
           <p style={{ ...para, fontSize: 13.5, marginTop: 10 }}>
             Single filer, ordinary income, basic personal amounts only, and a contribution that stays inside one bracket. The same rate applies to an FHSA deduction. Estimates, not tax advice.
+          </p>
+          <p style={para}>
+            <Link to={`/provinces/${RRSP_CALC_SLUG}`} style={{ color: B.redLink, fontWeight: 600 }}>Work out your exact RRSP saving in {p.name} →</Link>
           </p>
           <TrackerBand p={p} picks={picks} />
         </section>
