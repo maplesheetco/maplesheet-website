@@ -144,28 +144,58 @@ const REVIEW_DELAY_DAYS = 14;
 
 function buildReviewEmailHtml({ firstName, product }) {
   const reviewUrl = `${SITE_URL}/review?p=${encodeURIComponent(product.sku)}`;
-  return `
-    <div style="font-family: Arial, Helvetica, sans-serif; max-width: 560px; margin: 0 auto; color:${BRAND_TEXT}; line-height:1.5;">
-      <p>Hi ${firstName},</p>
-      <p>It's Lino from MapleSheet. You picked up the <b>${product.name}</b> about two weeks ago, so I wanted to check in.</p>
-      <p>How is it working for you? MapleSheet is just me, and honest feedback from real buyers is the best way for me to make the trackers better and help other Canadians decide if one is right for them.</p>
-      <p>If you have 2 minutes, I'd be grateful for a quick review. Good, bad or somewhere in between, all of it helps.</p>
+  // Table layout with inline styles: the only kind Gmail, Outlook and Apple
+  // Mail all show the same way.
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0; padding:0; background:#F4F4F2;">
+<div style="display:none; max-height:0; overflow:hidden;">Two minutes of honest feedback helps a small Canadian business a lot.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F4F2;">
+  <tr><td align="center" style="padding:28px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px; background:#FFFFFF; border-radius:12px; overflow:hidden; font-family:Arial, Helvetica, sans-serif; color:${BRAND_TEXT};">
+      <tr><td style="background:#131312; padding:22px 28px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="vertical-align:middle;"><img src="${SITE_URL}/logo.png" width="44" height="44" alt="MapleSheet Co." style="display:block; border-radius:8px;"></td>
+          <td style="vertical-align:middle; padding-left:12px; font-size:20px; font-weight:bold; color:#FFFFFF;">maple<span style="color:#E24B4B;">sheet</span> <span style="font-size:13px; font-weight:normal; color:#B8B8B5;">co.</span></td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="height:4px; background:${BRAND_RED}; font-size:0; line-height:0;">&nbsp;</td></tr>
 
-      <table cellpadding="0" cellspacing="0" style="width:100%; margin: 18px 0;">
-        <tr>
-          <td style="text-align:center;">
-            <a href="${reviewUrl}" style="display:inline-block; background:${BRAND_RED}; color:#FFFFFF; font-weight:bold; font-size:15px; text-decoration:none; padding:14px 26px; border-radius:6px;">
-              Leave a quick review
-            </a>
-          </td>
-        </tr>
-      </table>
+      <tr><td style="padding:30px 28px 6px; font-size:15px; line-height:1.6;">
+        <p style="margin:0 0 16px;">Hi ${firstName},</p>
+        <p style="margin:0 0 16px;">It's Lino, the person behind MapleSheet. You picked up the <b>${product.name}</b> about two weeks ago, so I wanted to check in.</p>
+        <p style="margin:0 0 16px;">How is it working for you? MapleSheet is a one-person Canadian business, and honest feedback from real buyers is the best way for me to make the trackers better and help other investors choose the right one.</p>
+        <p style="margin:0;">If you have 2 minutes, a quick review would mean a lot. Good, bad or in between, all of it helps.</p>
+      </td></tr>
 
-      <p>Stuck on something, or found a bug? Just reply to this email and I'll help you sort it out.</p>
-      <p>Thanks for supporting a small Canadian business.<br/>Lino, MapleSheet Co.</p>
-      <p style="color:${BRAND_GRAY}; font-size:12px; margin-top:24px;">You're getting this one-time email because you bought the ${product.name} at maplesheet.ca. We won't send reminders. If you'd rather not hear from us again, reply with "no more emails" and we'll make sure of it.<br/>MapleSheet Co. &middot; British Columbia, Canada &middot; ${SITE_URL}</p>
-    </div>
-  `;
+      <tr><td style="padding:16px 28px 6px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E6E6E3; border-radius:10px;">
+          <tr>
+            <td style="padding:16px; font-size:14.5px; line-height:1.4;"><span style="font-size:12px; color:${BRAND_GRAY}; text-transform:uppercase; letter-spacing:0.5px;">Your tracker</span><br><b>${product.name}</b></td>
+            <td align="right" style="padding:16px;"><a href="${reviewUrl}" style="display:inline-block; background:${BRAND_RED}; color:#FFFFFF; font-size:14px; font-weight:bold; text-decoration:none; padding:11px 20px; border-radius:6px; white-space:nowrap;">Leave a review</a></td>
+          </tr>
+        </table>
+      </td></tr>
+
+      <tr><td style="padding:16px 28px 6px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND_RED_TINT}; border-left:4px solid ${BRAND_RED}; border-radius:6px;">
+          <tr><td style="padding:14px 16px; font-size:14px; line-height:1.55;"><b>Stuck on something or found a bug?</b><br>Just reply to this email. I answer every message personally, usually within a day.</td></tr>
+        </table>
+      </td></tr>
+
+      <tr><td style="padding:20px 28px 28px; font-size:15px; line-height:1.6;">
+        <p style="margin:0;">Thanks for supporting a small Canadian business.</p>
+        <p style="margin:14px 0 0;"><b>Lino</b><br><span style="color:${BRAND_GRAY};">Founder, MapleSheet Co.</span></p>
+      </td></tr>
+
+      <tr><td style="background:#F7F7F5; padding:16px 28px; font-size:12px; line-height:1.55; color:#777774; border-top:1px solid #ECECE9;">
+        You're getting this one-time email because you bought the ${product.name} at <a href="${SITE_URL}" style="color:${BRAND_RED}; text-decoration:none;">maplesheet.ca</a>. We won't send reminders. If you'd rather not hear from us again, reply "no more emails" and we'll make sure of it.<br>
+        MapleSheet Co. &middot; British Columbia, Canada
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`;
 }
 
 // One review email per buyer, not per order: someone who buys 3 trackers
