@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { B, PRODUCTS, RESOURCES } from "../data.js";
 import { isLiveArticle } from "../seo.js";
 import { CATALOG } from "../trackerPages.js";
-import { PageHead, RedWord, usePageMeta, useJsonLd, Reveal } from "../ui.jsx";
+import { PageHead, RedWord, usePageMeta, useJsonLd, Reveal, Picture } from "../ui.jsx";
 import { SITE_URL, NOT_FOUND_META } from "../seo.js";
 import {
   PROVINCES, TAX_YEAR, NEXT_YEAR, FEDERAL_BRACKETS, FEDERAL_BRACKETS_NEXT, SAMPLE_INCOMES, RRSP_EXAMPLE,
@@ -532,8 +532,19 @@ function RateCalculator() {
   );
 }
 
+// Banner image at the top of each calculator page (Lino's artwork, 16:9).
+function CalcBanner({ meta, alt }) {
+  return (
+    <div style={{ maxWidth: 880, margin: "4px auto 22px" }}>
+      <Picture src={meta.image} alt={alt} eager width="1672" height="941"
+        style={{ width: "100%", height: "auto", display: "block", borderRadius: 16, border: `1px solid ${B.line}` }} />
+    </div>
+  );
+}
+
 // Row of the three free calculator pages, shown on the hub and on each
 // calculator page (minus the one you're on).
+const CALC_IMAGES = { [RATE_CALC_SLUG]: RATE_CALC_META.image, [RRSP_CALC_SLUG]: RRSP_CALC_META.image, [FHSA_CALC_SLUG]: FHSA_CALC_META.image, [CALC_SLUG]: CALC_META.image };
 const CALCS = [
   [RATE_CALC_SLUG, "Income tax rate calculator", "Your marginal and average tax rate and tax bracket in any province."],
   [RRSP_CALC_SLUG, "RRSP tax savings calculator", `How much tax an RRSP contribution saves you. Deadline ${RRSP_RULES.deadline}.`],
@@ -544,11 +555,14 @@ function CalcCards({ skip }) {
   return (
     <div className="ml-calc-cards">
       {CALCS.filter(([slug]) => slug !== skip).map(([slug, name, blurb]) => (
-        <Link key={slug} to={`/provinces/${slug}`} className="ml-card" style={{ ...card, textDecoration: "none", display: "block", borderColor: B.red }}>
+        <Link key={slug} to={`/provinces/${slug}`} className="ml-card" style={{ ...card, textDecoration: "none", display: "block", borderColor: B.red, padding: 0, overflow: "hidden" }}>
+          <Picture src={CALC_IMAGES[slug]} alt="" thumb width="640" height="360" style={{ width: "100%", height: "auto", display: "block", aspectRatio: "16 / 9", objectFit: "cover" }} />
+          <div style={{ padding: "16px 18px 18px" }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: B.gray, letterSpacing: "0.06em", marginBottom: 6 }}>FREE CALCULATOR</div>
           <div style={{ fontSize: 17, fontWeight: 700, color: B.white, marginBottom: 6 }}>{name}</div>
           <div style={{ fontSize: 14, color: B.grayLight, lineHeight: 1.55 }}>{blurb}</div>
           <div style={{ fontSize: 13.5, color: B.redLink, fontWeight: 600, marginTop: 10 }}>Open it →</div>
+          </div>
         </Link>
       ))}
     </div>
@@ -744,6 +758,7 @@ export function TakeHomeCalculatorPage() {
       <PageHead kicker={`FREE CALCULATOR · ${TAX_YEAR}`} title={<>Take-home pay calculator <RedWord>by province</RedWord></>}
         sub="Enter your yearly salary and compare up to 3 provinces or territories side by side: federal and provincial income tax, CPP or QPP, EI, and what you actually take home. Every number follows the CRA's official formulas." />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <CalcBanner meta={CALC_META} alt="MapleSheet free take-home pay calculator by province" />
         <section style={{ marginTop: 8 }}>
           <PayCalculator />
         </section>
@@ -791,6 +806,7 @@ export function RrspCalculatorPage() {
       <PageHead kicker={`FREE CALCULATOR · ${TAX_YEAR} TAX YEAR · DEADLINE ${RRSP_RULES.deadline.toUpperCase()}`} title={<>RRSP tax savings calculator <RedWord>by province</RedWord></>}
         sub={`Enter your income, your province and how much you'll put in your RRSP. See roughly how much income tax it saves you for ${TAX_YEAR}, and what the contribution really costs after the refund. Every number follows the CRA's official formulas.`} />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <CalcBanner meta={RRSP_CALC_META} alt="MapleSheet free RRSP tax savings calculator by province" />
         <section style={{ marginTop: 8 }}>
           <RrspCalculator />
         </section>
@@ -851,6 +867,7 @@ export function RateCalculatorPage() {
       <PageHead kicker={`FREE CALCULATOR · ${TAX_YEAR}`} title={<>Income tax rate calculator <RedWord>by province</RedWord></>}
         sub="Enter your income and province to see your marginal and average tax rate, your tax bracket, and how all 13 provinces and territories compare. Every number follows the CRA's official formulas." />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <CalcBanner meta={RATE_CALC_META} alt="MapleSheet free income tax rate calculator by province" />
         <section style={{ marginTop: 8 }}>
           <RateCalculator />
         </section>
@@ -893,6 +910,7 @@ export function FhsaCalculatorPage() {
       <PageHead kicker={`FREE CALCULATOR · ${TAX_YEAR} · DEADLINE ${FHSA_RULES.deadline.toUpperCase()}`} title={<>FHSA tax savings calculator <RedWord>by province</RedWord></>}
         sub={`Enter your income, your province and your First Home Savings Account contribution. See roughly how much income tax it saves you for ${TAX_YEAR}, and what it really costs after the refund. Every number follows the CRA's official formulas.`} />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <CalcBanner meta={FHSA_CALC_META} alt="MapleSheet free FHSA tax savings calculator by province" />
         <section style={{ marginTop: 8 }}>
           <RrspCalculator account="FHSA" />
         </section>

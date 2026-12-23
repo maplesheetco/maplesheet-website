@@ -610,6 +610,7 @@ export function payMarginal(p, income) {
 // Stand-alone page for the calculator: /provinces/take-home-pay-calculator.
 export const CALC_SLUG = "take-home-pay-calculator";
 export const CALC_META = {
+  image: "/resources/calc-take-home-pay.jpg",
   title: `Take-Home Pay Calculator by Province (${TAX_YEAR}) | MapleSheet`,
   description: `Free ${TAX_YEAR} take-home pay calculator for Canada. Enter your salary and compare income tax, CPP or QPP and EI in any 3 provinces or territories side by side.`,
 };
@@ -651,12 +652,14 @@ export const FHSA_RULES = {
 
 export const FHSA_CALC_SLUG = "fhsa-tax-savings-calculator";
 export const FHSA_CALC_META = {
+  image: "/resources/calc-fhsa-tax-savings.jpg",
   title: `FHSA Tax Savings Calculator by Province (${TAX_YEAR}) | MapleSheet`,
   description: `Free ${TAX_YEAR} FHSA tax savings calculator for Canada. See how much tax your First Home Savings Account contribution saves in your province. $8,000 a year, $40,000 lifetime, deadline ${FHSA_RULES.deadline}.`,
 };
 
 export const RRSP_CALC_SLUG = "rrsp-tax-savings-calculator";
 export const RRSP_CALC_META = {
+  image: "/resources/calc-rrsp-tax-savings.jpg",
   title: `RRSP Tax Savings Calculator by Province (${TAX_YEAR}) | MapleSheet`,
   description: `Free ${TAX_YEAR} RRSP tax savings calculator for Canada. Enter your income, province and RRSP contribution to see your estimated tax refund. Deadline: ${RRSP_RULES.deadline}.`,
 };
@@ -679,6 +682,7 @@ export function taxRates(p, income) {
 
 export const RATE_CALC_SLUG = "tax-rate-calculator";
 export const RATE_CALC_META = {
+  image: "/resources/calc-income-tax-rate.jpg",
   title: `Income Tax Rate Calculator by Province (${TAX_YEAR}): Marginal & Average | MapleSheet`,
   description: `Free ${TAX_YEAR} Canadian income tax rate calculator. Enter your income and province to see your marginal and average tax rate, your tax bracket, and all 13 provinces compared.`,
 };
