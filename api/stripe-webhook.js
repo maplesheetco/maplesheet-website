@@ -136,8 +136,8 @@ function buildEmailHtml({ firstName, product }) {
 // ─── Review request, 14 days after purchase ──────────────────────────────
 // Scheduled at purchase time with Resend's own scheduler (scheduled_at, up
 // to 30 days ahead), so no extra service, cron job or MailerLite automation
-// slot is needed. One email per order, never a reminder. Honest reviews
-// only: it asks for any rating, good or bad, and offers no reward for one.
+// slot is needed. One email per buyer (see hasRecentEarlierOrder), never a
+// reminder. Honest reviews only: it asks for any rating, good or bad, and offers no reward for one.
 // To stop one before it goes out: Resend → Emails → find it (shows as
 // "Scheduled") → Cancel.
 const REVIEW_DELAY_DAYS = 14;
@@ -168,8 +168,29 @@ function buildReviewEmailHtml({ firstName, product }) {
   `;
 }
 
-async function scheduleReviewEmail({ to, name, product, sessionId }) {
+// One review email per buyer, not per order: someone who buys 3 trackers
+// in 3 separate checkouts gets only the email from their first one. If the
+// same email paid for another order in the last 14 days, that order already
+// scheduled a review email, so this one is skipped.
+async function hasRecentEarlierOrder({ email, sessionId, createdAt }) {
+  const since = Math.floor(Date.now() / 1000) - REVIEW_DELAY_DAYS * 24 * 60 * 60;
+  const recent = await stripe.checkout.sessions.list({
+    customer_details: { email },
+    // Only orders started before this one, so two orders a minute apart
+    // can't each skip because of the other.
+    created: { gte: since, lt: createdAt },
+    status: "complete",
+    limit: 10,
+  });
+  return recent.data.some((s) => s.id !== sessionId && s.payment_status !== "unpaid");
+}
+
+async function scheduleReviewEmail({ to, name, product, sessionId, createdAt }) {
   if (!process.env.RESEND_API_KEY) return;
+  if (createdAt && (await hasRecentEarlierOrder({ email: to, sessionId, createdAt }))) {
+    console.log("stripe-webhook: review email already scheduled from an earlier order; skipping");
+    return;
+  }
   const firstName = (name || "").trim().split(" ")[0] || "there";
   const sendAt = new Date(Date.now() + REVIEW_DELAY_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
@@ -264,7 +285,7 @@ export default async function handler(req, res) {
         console.error("stripe-webhook: sendDeliveryEmail threw:", err);
       }
       try {
-        await scheduleReviewEmail({ to: email, name, product, sessionId: session.id });
+        await scheduleReviewEmail({ to: email, name, product, sessionId: session.id, createdAt: session.created });
       } catch (err) {
         console.error("stripe-webhook: scheduleReviewEmail threw:", err);
       }
