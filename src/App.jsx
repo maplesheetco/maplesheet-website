@@ -14,6 +14,7 @@ import { PROVINCES as PROVINCE_GUIDES } from "./provinces.js";
 import Contact from "./pages/Contact.jsx";
 import Disclaimer from "./pages/Disclaimer.jsx";
 import Privacy from "./pages/Privacy.jsx";
+import Review from "./pages/Review.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import { STATIC_META, liveArticles } from "./seo.js";
 import { CATALOG } from "./trackerPages.js";
@@ -706,6 +707,7 @@ export function Site() {
           <Route path="/contact" element={<Contact />} />
           <Route path="/disclaimer" element={<Disclaimer />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/review" element={<Review />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

@@ -46,6 +46,11 @@ export const STATIC_META = {
     title: "Disclaimer — MapleSheet Co.",
     description: "MapleSheet Co.'s trackers and guides are educational tools, not financial, tax, or legal advice. Read this before relying on any figure for a real decision.",
   },
+  "/review": {
+    title: "Review your tracker | MapleSheet Co.",
+    description: "Bought a MapleSheet tracker? Tell us how it's working for you. Honest reviews from real buyers help other Canadian investors choose.",
+    noindex: true,
+  },
   "/privacy": {
     title: "Privacy Policy — MapleSheet Co.",
     description: "What information MapleSheet Co. collects when you buy a tracker or contact us, how it's used, who it's shared with, and your rights under Canadian privacy law.",
