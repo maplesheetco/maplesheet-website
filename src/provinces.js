@@ -638,6 +638,23 @@ export function rrspSavings(p, income, amount) {
   return { amount: a, federal, provincial, saved, rate: a ? r((saved / a) * 100) : 0, taxBefore: r(before.federal + before.provincial), taxAfter: r(after.federal + after.provincial), netCost: r(a - saved) };
 }
 
+// FHSA: CRA "Contributing to your FHSA" and "Tax deductions for FHSA
+// contributions" (checked Dec 23, 2026). Unlike the RRSP there's no 60-day
+// window: contributions count for the calendar year they're made in.
+export const FHSA_RULES = {
+  year: TAX_YEAR,
+  limit: 8000,           // participation room each year
+  carry: 8000,           // most unused room you can carry forward
+  lifetime: 40000,
+  deadline: "December 31, 2026",
+};
+
+export const FHSA_CALC_SLUG = "fhsa-tax-savings-calculator";
+export const FHSA_CALC_META = {
+  title: `FHSA Tax Savings Calculator by Province (${TAX_YEAR}) | MapleSheet`,
+  description: `Free ${TAX_YEAR} FHSA tax savings calculator for Canada. See how much tax your First Home Savings Account contribution saves in your province. $8,000 a year, $40,000 lifetime, deadline ${FHSA_RULES.deadline}.`,
+};
+
 export const RRSP_CALC_SLUG = "rrsp-tax-savings-calculator";
 export const RRSP_CALC_META = {
   title: `RRSP Tax Savings Calculator by Province (${TAX_YEAR}) | MapleSheet`,
