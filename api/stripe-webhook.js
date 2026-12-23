@@ -187,7 +187,15 @@ async function hasRecentEarlierOrder({ email, sessionId, createdAt }) {
 
 async function scheduleReviewEmail({ to, name, product, sessionId, createdAt }) {
   if (!process.env.RESEND_API_KEY) return;
-  if (createdAt && (await hasRecentEarlierOrder({ email: to, sessionId, createdAt }))) {
+  // If the Stripe check itself fails, send anyway: a rare duplicate beats
+  // a buyer who never gets asked.
+  const alreadyAsked = createdAt
+    ? await hasRecentEarlierOrder({ email: to, sessionId, createdAt }).catch((err) => {
+        console.error("stripe-webhook: earlier-order check failed:", err.message);
+        return false;
+      })
+    : false;
+  if (alreadyAsked) {
     console.log("stripe-webhook: review email already scheduled from an earlier order; skipping");
     return;
   }
