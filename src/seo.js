@@ -20,6 +20,7 @@ export const STATIC_META = {
   "/": {
     title: "MapleSheet Co. | TFSA, RRSP & FHSA Tracker Spreadsheets",
     description: "Google Sheets trackers for Canadian TFSA, RRSP, FHSA, RESP & margin accounts. Room, ACB and dividends done for you. One-time price, no subscription.",
+    image: "/resources/home-banner-ultimate-tracker.jpg",
   },
   "/trackers": {
     title: "TFSA, RRSP, RESP, FHSA & Margin Trackers | MapleSheet Co.",
@@ -88,7 +89,7 @@ const TRACKER_TITLES = {
 // sitemap. Bump the matching date when you change those pages' content.
 // Articles use their own `updated` (or `date`) field instead.
 export const PAGES_UPDATED = {
-  "/": "2026-12-21",
+  "/": "2026-12-23",
   "/trackers": "2026-11-30",
   trackerPages: "2026-12-21",
   provinces: "2026-12-23",
