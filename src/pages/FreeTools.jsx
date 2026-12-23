@@ -63,6 +63,11 @@ export default function FreeTools() {
           <div style={{ fontSize: 17, fontWeight: 700, color: B.white, margin: "4px 0" }}>Take-home pay calculator by province</div>
           <div style={{ fontSize: 14, color: B.grayLight }}>Enter your salary and compare income tax, CPP and EI in any 3 provinces side by side. <span style={{ color: B.redLink, fontWeight: 600 }}>Open it →</span></div>
         </Link>
+        <Link to="/provinces/tax-rate-calculator" className="ml-card" style={{ display: "block", textDecoration: "none", background: B.black2, border: `1px solid ${B.red}`, borderRadius: 16, padding: "16px 20px", marginBottom: 20 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: B.gray, letterSpacing: "0.06em" }}>NEW · FREE</div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: B.white, margin: "4px 0" }}>Income tax rate calculator by province</div>
+          <div style={{ fontSize: 14, color: B.grayLight }}>Enter your income to see your marginal and average tax rate and your tax bracket in any province. <span style={{ color: B.redLink, fontWeight: 600 }}>Open it →</span></div>
+        </Link>
         <Link to="/provinces/rrsp-tax-savings-calculator" className="ml-card" style={{ display: "block", textDecoration: "none", background: B.black2, border: `1px solid ${B.red}`, borderRadius: 16, padding: "16px 20px", marginBottom: 20 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: B.gray, letterSpacing: "0.06em" }}>NEW · FREE · RRSP DEADLINE MARCH 1, 2027</div>
           <div style={{ fontSize: 17, fontWeight: 700, color: B.white, margin: "4px 0" }}>RRSP tax savings calculator by province</div>

@@ -551,8 +551,9 @@ const ohp = (a) => a <= 20000 ? 0 : a <= 36000 ? Math.min(300, 0.06 * (a - 20000
 // employment income. Returns dollars, rounded to cents. `rrsp` is an RRSP
 // deduction: it lowers taxable income (and so income tax, the Ontario Health
 // Premium and income-tested amounts) but not CPP/QPP, EI or QPIP, which are
-// worked out on gross pay.
-export function takeHome(p, income, rrsp = 0) {
+// worked out on gross pay. `other` is extra taxable income on top of pay
+// (e.g. the taxable half of a capital gain), also with no CPP/EI.
+export function takeHome(p, income, rrsp = 0, other = 0) {
   const g = Math.max(0, income);
   const qc = p.code === "QC";
   const c = PAY.cpp;
@@ -564,7 +565,7 @@ export function takeHome(p, income, rrsp = 0) {
   const ei = Math.min(g, PAY.ei.max) * (qc ? PAY.ei.rateQC : PAY.ei.rate) / 100;
   const qpip = qc ? Math.min(g, PAY.qpip.max) * PAY.qpip.rate / 100 : 0;
   // Enhanced CPP/QPP and CPP2/QPP2 are deducted from income.
-  const ti = Math.max(0, g - (pen1 - penBase) - pen2 - Math.max(0, rrsp));
+  const ti = Math.max(0, g - (pen1 - penBase) - pen2 - Math.max(0, rrsp) + Math.max(0, other));
 
   const [bMax, bMin] = PAY.fedBpa;
   const [f1, f2] = [FEDERAL_BRACKETS[2][0], FEDERAL_BRACKETS[3][0]];
@@ -641,4 +642,26 @@ export const RRSP_CALC_SLUG = "rrsp-tax-savings-calculator";
 export const RRSP_CALC_META = {
   title: `RRSP Tax Savings Calculator by Province (${TAX_YEAR}) | MapleSheet`,
   description: `Free ${TAX_YEAR} RRSP tax savings calculator for Canada. Enter your income, province and RRSP contribution to see your estimated tax refund. Deadline: ${RRSP_RULES.deadline}.`,
+};
+
+// ─── Income tax rate calculator (/provinces/tax-rate-calculator) ────
+// Marginal and average income tax rates at one salary, from takeHome().
+export function taxRates(p, income) {
+  const base = takeHome(p, income);
+  const tax = base.federal + base.provincial;
+  const plus = (other) => { const x = takeHome(p, income, 0, other); return x.federal + x.provincial - tax; };
+  const r = (n) => Math.round(n * 100) / 100;
+  return {
+    tax: r(tax), federal: base.federal, provincial: base.provincial,
+    average: income ? r((tax / income) * 100) : 0,
+    marginal: r(plus(100)),                // next $100 of ordinary income: interest, salary, RRSP withdrawals
+    capitalGains: r(plus(50)),             // next $100 of capital gain, half taxable
+    fedRate: rateAt(FEDERAL_BRACKETS, income), provRate: rateAt(p.brackets, income),
+  };
+}
+
+export const RATE_CALC_SLUG = "tax-rate-calculator";
+export const RATE_CALC_META = {
+  title: `Income Tax Rate Calculator by Province (${TAX_YEAR}): Marginal & Average | MapleSheet`,
+  description: `Free ${TAX_YEAR} Canadian income tax rate calculator. Enter your income and province to see your marginal and average tax rate, your tax bracket, and all 13 provinces compared.`,
 };

@@ -10,7 +10,7 @@
 // Plain JS (no JSX) on purpose: Node imports this file directly.
 import { PRODUCTS, RESOURCES } from "./data.js";
 import { CATALOG, cardImage } from "./trackerPages.js";
-import { PROVINCES, provinceMeta, PROVINCES_HUB_META, CALC_SLUG, CALC_META, RRSP_CALC_SLUG, RRSP_CALC_META } from "./provinces.js";
+import { PROVINCES, provinceMeta, PROVINCES_HUB_META, CALC_SLUG, CALC_META, RRSP_CALC_SLUG, RRSP_CALC_META, RATE_CALC_SLUG, RATE_CALC_META } from "./provinces.js";
 
 export const SITE_URL = "https://www.maplesheet.ca";
 export const DEFAULT_OG_IMAGE = "/og.png";
@@ -200,6 +200,7 @@ export function buildSitemapXml(today = new Date()) {
     { loc: "/provinces", lastmod: PAGES_UPDATED.provinces, changefreq: "yearly", priority: "0.7" },
     { loc: `/provinces/${CALC_SLUG}`, lastmod: PAGES_UPDATED.provinces, changefreq: "yearly", priority: "0.7" },
     { loc: `/provinces/${RRSP_CALC_SLUG}`, lastmod: PAGES_UPDATED.provinces, changefreq: "yearly", priority: "0.7" },
+    { loc: `/provinces/${RATE_CALC_SLUG}`, lastmod: PAGES_UPDATED.provinces, changefreq: "yearly", priority: "0.7" },
     ...PROVINCES.map((p) => ({ loc: `/provinces/${p.slug}`, lastmod: PAGES_UPDATED.provinces, changefreq: "yearly", priority: "0.6" })),
   ];
 
@@ -220,5 +221,6 @@ export const provincePages = () => [
   ["/provinces", PROVINCES_HUB_META],
   [`/provinces/${CALC_SLUG}`, CALC_META],
   [`/provinces/${RRSP_CALC_SLUG}`, RRSP_CALC_META],
+  [`/provinces/${RATE_CALC_SLUG}`, RATE_CALC_META],
   ...PROVINCES.map((p) => [`/provinces/${p.slug}`, provinceMeta(p)]),
 ];
