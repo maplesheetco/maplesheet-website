@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { B, PRODUCTS, getBundleSavings } from "./data.js";
-import { GlobalStyles, Nav, Footer, RedWord, MapleLeaf, DashboardMock, Slideshow, ProductGallery, GrowthChart, usePageMeta, LiveChatTracker, Reveal, PromoBanner } from "./ui.jsx";
+import { GlobalStyles, Nav, Footer, RedWord, MapleLeaf, DashboardMock, Slideshow, ProductGallery, GrowthChart, usePageMeta, LiveChatTracker, Reveal, PromoBanner, Picture } from "./ui.jsx";
 import { trackBuyClicked } from "./analytics.js";
 import { startHeroBackground, HERO_BG_VARIANTS } from "./heroBackground.js";
 import Trackers from "./pages/Trackers.jsx";
@@ -359,6 +359,19 @@ function Home() {
           <span>✓ Works in every province &amp; territory</span>
           <span>✓ One-time purchase — yours forever</span>
         </div>
+      </Reveal>
+
+      {/* Lino's MapleSheet banner (1774x887): the Ultimate Tracker
+          dashboard with all 5 accounts. Also the homepage share image. */}
+      <Reveal as="section" style={{ maxWidth: 1100, margin: "0 auto", padding: "40px 24px 8px" }}>
+        <Link to="/trackers/ultimate-all-5-accounts" style={{ display: "block", borderRadius: 16, overflow: "hidden", border: `1px solid ${B.line}` }}>
+          <Picture
+            src="/resources/home-banner-ultimate-tracker.jpg"
+            alt="MapleSheet Co. Track. Plan. Grow. Your Investments. Canadian Google Sheets trackers for TFSA, RRSP, FHSA, RESP and margin accounts, with live prices and CRA rules"
+            width={1774} height={887}
+            style={{ display: "block", width: "100%", height: "auto" }}
+          />
+        </Link>
       </Reveal>
 
       <YearEndDates />
