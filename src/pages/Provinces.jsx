@@ -9,7 +9,7 @@ import {
   PROVINCES, TAX_YEAR, NEXT_YEAR, FEDERAL_BRACKETS, FEDERAL_BRACKETS_NEXT, SAMPLE_INCOMES, RRSP_EXAMPLE,
   combinedRate, marginalBands, hasBands, topRate, provinceBySlug, provinceMeta, provinceFaqs, PROVINCES_HUB_META, money,
   HUB_INCOMES, topRateFrom, hubFaqs, DIVIDENDS, takeHome, payMarginal, CALC_SLUG, CALC_META, PAY,
-  rrspSavings, RRSP_RULES, RRSP_CALC_SLUG, RRSP_CALC_META, taxRates, RATE_CALC_SLUG, RATE_CALC_META,
+  rrspSavings, RRSP_RULES, RRSP_CALC_SLUG, RRSP_CALC_META, FHSA_RULES, FHSA_CALC_SLUG, FHSA_CALC_META, taxRates, RATE_CALC_SLUG, RATE_CALC_META,
 } from "../provinces.js";
 
 // The /provinces hub and one guide per province/territory. Content lives in
@@ -176,6 +176,7 @@ function ProvStyles() {
         .ml-prov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
         .ml-prov-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
         .ml-prov-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .ml-calc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
         .ml-prov-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
         .ml-calc-inputs { display: grid; grid-template-columns: minmax(0, 360px); gap: 12px; }
         .ml-rate-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 12px; }
@@ -230,6 +231,9 @@ const SRC = {
   rq: ["Revenu Québec: principal changes for 2026 (QPP, QPIP, Quebec tax)", "https://www.revenuquebec.ca/en/businesses/source-deductions-and-employer-contributions/employers-principal-changes-for-2027/employers-principal-changes-for-2026-1/"],
   rrspLimit: ["CRA: RRSP dollar limits (2026 and 2027)", `${CRA}/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html`],
   rrspDeadline: ["CRA: How contributions affect your RRSP deduction limit (deadline, 18% rule)", `${CRA}/tax/individuals/topics/rrsps-related-plans/contributing-a-rrsp-prpp/contributions-affect-your-rrsp-prpp-deduction-limit.html`],
+  fhsaRoom: ["CRA: Contributing to your FHSA (participation room, carry-forward)", `${CRA}/tax/individuals/topics/first-home-savings-account/contributing-your-fhsa.html`],
+  fhsaDeduct: ["CRA: Tax deductions for FHSA contributions", `${CRA}/tax/individuals/topics/first-home-savings-account/tax-deductions-fhsa-contributions.html`],
+  fhsaOpen: ["CRA: Opening your FHSA (who can open one)", `${CRA}/tax/individuals/topics/first-home-savings-account/opening-your-fhsas.html`],
   t4040: ["CRA: RRSPs and other registered plans (T4040)", `${CRA}/forms-publications/publications/t4040/rrsps-other-registered-plans-retirement.html`],
 };
 function SourceLink({ s: [label, url] }) {
@@ -323,17 +327,19 @@ function PayCalculator() {
 // Free RRSP tax savings calculator: income + province + contribution, the
 // tax it saves (from rrspSavings() in src/provinces.js), how the saving
 // changes with the amount, and the same contribution in all 13.
-function RrspCalculator({ startProvince = "ontario" }) {
+function RrspCalculator({ startProvince = "ontario", account = "RRSP" }) {
+  const fhsa = account === "FHSA";
   const [rawIncome, setRawIncome] = useState("75,000");
-  const [rawAmount, setRawAmount] = useState("5,000");
+  const [rawAmount, setRawAmount] = useState(fhsa ? "8,000" : "5,000");
   const [slug, setSlug] = useState(startProvince);
   const num = (v) => Number(String(v).replace(/[^0-9.]/g, "")) || 0;
   const income = Math.min(2000000, num(rawIncome));
   const amount = Math.min(2000000, num(rawAmount));
   const p = provinceBySlug(slug);
   const res = rrspSavings(p, income, amount);
-  const room = Math.min(RRSP_RULES.limit, Math.round(income * RRSP_RULES.pct / 100));
-  const steps = [...new Set([1000, 2500, 5000, 10000, 15000, room].filter((a) => a > 0 && a <= income))].sort((a, b) => a - b);
+  const room = fhsa ? 0 : Math.min(RRSP_RULES.limit, Math.round(income * RRSP_RULES.pct / 100));
+  const fhsaMax = FHSA_RULES.limit + FHSA_RULES.carry;
+  const steps = [...new Set((fhsa ? [2000, 4000, 8000, fhsaMax] : [1000, 2500, 5000, 10000, 15000, room]).filter((a) => a > 0 && a <= income))].sort((a, b) => a - b);
   const all = PROVINCES.map((q) => ({ q, r: rrspSavings(q, income, amount) })).sort((a, b) => b.r.saved - a.r.saved);
   const chip = (label, active, onClick) => (
     <button key={label} type="button" onClick={onClick}
@@ -362,15 +368,15 @@ function RrspCalculator({ startProvince = "ontario" }) {
           </select>
         </label>
         <label style={{ fontSize: 13, color: B.gray, display: "block" }}>
-          RRSP contribution you'll deduct
-          <input inputMode="numeric" value={rawAmount} aria-label="RRSP contribution"
+          {account} contribution you'll deduct
+          <input inputMode="numeric" value={rawAmount} aria-label={`${account} contribution`}
             onChange={(e) => setRawAmount(e.target.value)} onBlur={() => setRawAmount(amount.toLocaleString("en-CA"))}
             style={{ ...inputStyle, marginTop: 6, fontWeight: 700 }} />
         </label>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12, alignItems: "center" }}>
         <span style={{ fontSize: 12.5, color: B.gray }}>Contribution:</span>
-        {[1000, 2500, 5000, 10000].map((n) => chip(dollars(n), amount === n, () => setRawAmount(n.toLocaleString("en-CA"))))}
+        {(fhsa ? [2000, 4000, 8000, fhsaMax] : [1000, 2500, 5000, 10000]).map((n) => chip(dollars(n), amount === n, () => setRawAmount(n.toLocaleString("en-CA"))))}
         {room > 0 && chip(`18% of income (${dollars(room)})`, amount === room, () => setRawAmount(room.toLocaleString("en-CA")))}
       </div>
 
@@ -387,12 +393,18 @@ function RrspCalculator({ startProvince = "ontario" }) {
         </div>
         <div style={{ background: B.black3, border: `1px solid ${B.line}`, borderRadius: 14, padding: "18px 18px" }}>
           <div style={{ fontSize: 12.5, color: B.gray, marginBottom: 6 }}>Your {TAX_YEAR} income tax in {p.name}</div>
-          {line("Without the RRSP deduction", dollars(res.taxBefore))}
-          {line("With the RRSP deduction", dollars(res.taxAfter))}
-          {line("Income tax on your next $100 (before the RRSP)", dollars(payMarginal(p, income)))}
+          {line(`Without the ${account} deduction`, dollars(res.taxBefore))}
+          {line(`With the ${account} deduction`, dollars(res.taxAfter))}
+          {line(`Income tax on your next $100 (before the ${account})`, dollars(payMarginal(p, income)))}
+          {fhsa ? (
+            <p style={{ fontSize: 13, color: B.grayLight, lineHeight: 1.6, margin: "12px 0 0" }}>
+              Contribute by <strong style={{ color: B.white }}>{FHSA_RULES.deadline}</strong> for it to count for {TAX_YEAR}. There's no 60-day window like the RRSP. You get {dollars(FHSA_RULES.limit)} of room a year from the year you open your first FHSA, can carry forward up to {dollars(FHSA_RULES.carry)} unused, and have a {dollars(FHSA_RULES.lifetime)} lifetime limit. You can also deduct a contribution in a later year instead.
+            </p>
+          ) : (
           <p style={{ fontSize: 13, color: B.grayLight, lineHeight: 1.6, margin: "12px 0 0" }}>
             Contribute by <strong style={{ color: B.white }}>{RRSP_RULES.deadline}</strong> to deduct it on your {TAX_YEAR} return. The {TAX_YEAR} RRSP limit is {dollars(RRSP_RULES.limit)} ({RRSP_RULES.pct}% of your {TAX_YEAR - 1} earned income, whichever is less), plus any unused room. Your exact limit is on your notice of assessment or CRA My Account.
           </p>
+          )}
         </div>
       </div>
 
@@ -401,7 +413,17 @@ function RrspCalculator({ startProvince = "ontario" }) {
           The deduction can't be more than your income, so this uses {dollars(res.amount)}.
         </p>
       )}
-      {amount > RRSP_RULES.limit && amount <= income && (
+      {fhsa && amount > fhsaMax && amount <= income && (
+        <p style={{ fontSize: 13.5, color: B.white, background: B.black3, border: `1px solid ${B.red}`, borderRadius: 10, padding: "10px 12px", margin: "14px 0 0" }}>
+          The most anyone can put in an FHSA in one year is {dollars(fhsaMax)}: this year's {dollars(FHSA_RULES.limit)} plus up to {dollars(FHSA_RULES.carry)} carried forward. Anything over your room is taxed at 1% a month until it's taken out.
+        </p>
+      )}
+      {fhsa && amount > FHSA_RULES.limit && amount <= fhsaMax && amount <= income && (
+        <p style={{ fontSize: 13.5, color: B.grayLight, background: B.black3, border: `1px solid ${B.line}`, borderRadius: 10, padding: "10px 12px", margin: "14px 0 0" }}>
+          Over {dollars(FHSA_RULES.limit)} only works if you opened your FHSA in an earlier year and didn't use all of last year's room (you can carry forward up to {dollars(FHSA_RULES.carry)}).
+        </p>
+      )}
+      {!fhsa && amount > RRSP_RULES.limit && amount <= income && (
         <p style={{ fontSize: 13.5, color: B.white, background: B.black3, border: `1px solid ${B.red}`, borderRadius: 10, padding: "10px 12px", margin: "14px 0 0" }}>
           {dollars(amount)} is more than the {TAX_YEAR} limit of {dollars(RRSP_RULES.limit)}. That only works if you have unused room from earlier years. Going more than {dollars(RRSP_RULES.cushion)} over your room costs 1% a month in CRA penalty tax.
         </p>
@@ -411,13 +433,13 @@ function RrspCalculator({ startProvince = "ontario" }) {
         <div style={{ marginTop: 18 }}>
           <div style={{ fontSize: 14.5, fontWeight: 700, color: B.white, marginBottom: 4 }}>How the saving changes with the amount ({p.name}, {dollars(income)})</div>
           <p style={{ fontSize: 13, color: B.gray, margin: "0 0 6px" }}>Each dollar you deduct comes off your highest bracket first, so bigger contributions can drop into a lower bracket and save a little less per dollar.</p>
-          <Table head={["RRSP contribution", "Tax saved", "Saved per $100"]}
-            rows={steps.map((a) => { const x = rrspSavings(p, income, a); return [dollars(a) + (a === room ? " (18%)" : ""), dollars(x.saved), dollars(x.rate)]; })} />
+          <Table head={[`${account} contribution`, "Tax saved", "Saved per $100"]}
+            rows={steps.map((a) => { const x = rrspSavings(p, income, a); return [dollars(a) + (a === room ? " (18%)" : fhsa && a === fhsaMax ? " (with carry-forward)" : ""), dollars(x.saved), dollars(x.rate)]; })} />
         </div>
       )}
 
       <details style={{ marginTop: 18 }}>
-        <summary style={{ cursor: "pointer", color: B.redLink, fontWeight: 600, fontSize: 14.5 }}>Compare all 13: {dollars(res.amount)} RRSP at {dollars(income)}</summary>
+        <summary style={{ cursor: "pointer", color: B.redLink, fontWeight: 600, fontSize: 14.5 }}>Compare all 13: {dollars(res.amount)} {account} at {dollars(income)}</summary>
         <div style={{ marginTop: 12 }}>
           <Table head={["Province / territory", "Tax saved", "% of contribution", "Real cost"]}
             rows={all.map(({ q, r }) => [linkCell(q), dollars(r.saved), pct(r.rate), dollars(r.netCost)])} />
@@ -428,7 +450,7 @@ function RrspCalculator({ startProvince = "ontario" }) {
         {TAX_YEAR} estimate for employment income: single, under 65, basic personal amounts and the CPP/QPP, EI and Canada employment credits only. Income tax is worked out with the CRA's {TAX_YEAR} formulas (Revenu Québec's for Quebec) with and without the deduction; CPP, EI and QPIP don't change because they're based on your pay, not your taxable income. Other income, credits and benefits (for example the Canada Child Benefit or GST credit, which can also rise when your net income drops) aren't included, so your own refund can differ. Not tax advice.
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px" }}>
-        <SourceLink s={SRC.rrspLimit} /><SourceLink s={SRC.rrspDeadline} /><SourceLink s={SRC.t4127now} /><SourceLink s={SRC.rq} />
+        {fhsa ? <><SourceLink s={SRC.fhsaRoom} /><SourceLink s={SRC.fhsaDeduct} /></> : <><SourceLink s={SRC.rrspLimit} /><SourceLink s={SRC.rrspDeadline} /></>}<SourceLink s={SRC.t4127now} /><SourceLink s={SRC.rq} />
       </div>
     </div>
   );
@@ -515,11 +537,12 @@ function RateCalculator() {
 const CALCS = [
   [RATE_CALC_SLUG, "Income tax rate calculator", "Your marginal and average tax rate and tax bracket in any province."],
   [RRSP_CALC_SLUG, "RRSP tax savings calculator", `How much tax an RRSP contribution saves you. Deadline ${RRSP_RULES.deadline}.`],
+  [FHSA_CALC_SLUG, "FHSA tax savings calculator", `How much tax a First Home Savings Account contribution saves. Deadline ${FHSA_RULES.deadline}.`],
   [CALC_SLUG, "Take-home pay calculator", "Your pay after tax, CPP and EI, in 3 provinces side by side."],
 ];
 function CalcCards({ skip }) {
   return (
-    <div className="ml-prov-3">
+    <div className="ml-calc-cards">
       {CALCS.filter(([slug]) => slug !== skip).map(([slug, name, blurb]) => (
         <Link key={slug} to={`/provinces/${slug}`} className="ml-card" style={{ ...card, textDecoration: "none", display: "block", borderColor: B.red }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: B.gray, letterSpacing: "0.06em", marginBottom: 6 }}>FREE CALCULATOR</div>
@@ -557,7 +580,7 @@ export function ProvincesHub() {
 
         <section id="calculators">
           <h2 style={h2}>Free Canadian tax calculators</h2>
-          <p style={para}>Three free calculators, each on its own page, built on the CRA's {TAX_YEAR} formulas for all 13 provinces and territories.</p>
+          <p style={para}>Four free calculators, each on its own page, built on the CRA's {TAX_YEAR} formulas for all 13 provinces and territories.</p>
           <CalcCards />
         </section>
 
@@ -840,6 +863,75 @@ export function RateCalculatorPage() {
           <CalcCards skip={RATE_CALC_SLUG} />
           <p style={{ ...para, marginTop: 18 }}>See every bracket for {TAX_YEAR} and {NEXT_YEAR} in the <Link to="/provinces" style={{ color: B.redLink, fontWeight: 600 }}>Canadian Tax Guide</Link>, and keep your TFSA, RRSP and FHSA room in one place with a <Link to="/trackers" style={{ color: B.redLink, fontWeight: 600 }}>MapleSheet tracker</Link>.</p>
           <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>Rates checked against the CRA in December {TAX_YEAR}. General education only, not tax advice. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.</p>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// /provinces/fhsa-tax-savings-calculator: the same calculator set to FHSA.
+export function FhsaCalculatorPage() {
+  usePageMeta(FHSA_CALC_META);
+  const crumbs = [["Home", "/"], ["Canadian Tax Guide", "/provinces"], ["FHSA tax savings calculator", `/provinces/${FHSA_CALC_SLUG}`]];
+  useJsonLd(breadcrumbLd(crumbs), "breadcrumbs");
+  const s75 = PROVINCES.map((q) => [q, rrspSavings(q, 75000, FHSA_RULES.limit)]).sort((a, b) => b[1].saved - a[1].saved);
+  const max = FHSA_RULES.limit + FHSA_RULES.carry;
+  const guide = (slug, label) => { const g = RESOURCES.find((r) => r.slug === slug); return g && isLiveArticle(g) ? <li key={slug} style={{ marginBottom: 6 }}><Link to={`/resources/${slug}`} style={{ color: B.redLink, fontWeight: 600 }}>{label}</Link></li> : null; };
+  const faqs = [
+    [`What is the FHSA deadline for ${TAX_YEAR}?`, `${FHSA_RULES.deadline}. FHSA contributions count for the calendar year you make them. Unlike the RRSP, there's no 60-day window, so money you put in during January or February ${TAX_YEAR + 1} counts for ${TAX_YEAR + 1}.`],
+    ["How much can I put in an FHSA?", `${money(FHSA_RULES.limit)} a year, starting in the year you open your first FHSA, up to ${money(FHSA_RULES.lifetime)} in your lifetime. If you don't use all of a year's room, you can carry forward up to ${money(FHSA_RULES.carry)}, so the most you can put in during one year is ${money(max)}. Room only starts building once you open an account.`],
+    ["How much tax does an FHSA contribution save?", `The same as an RRSP deduction of the same size: roughly your marginal tax rate times the amount. A ${money(FHSA_RULES.limit)} contribution at $75,000 saves about ${money(s75[0][1].saved)} in ${s75[0][0].name} and about ${money(s75[s75.length - 1][1].saved)} in ${s75[s75.length - 1][0].name}.`],
+    ["Do I have to deduct my FHSA contribution the same year?", "No. You can carry the deduction forward and claim it in a later year, for example when your income and tax rate are higher. The CRA tracks it on your FHSA participation room statement."],
+    ["Who can open an FHSA?", "A Canadian resident who is at least 18 (19 in some provinces) and no older than 71 at the end of the year, and who is a first-time home buyer: you (and your spouse or common-law partner) haven't lived in a home either of you owned in the current year or the previous 4 calendar years."],
+    ["FHSA or RRSP?", `Both are deductible, so the tax saving today is the same. The FHSA wins for a first home because a qualifying withdrawal is tax-free and never has to be paid back. Many first-time buyers use both, and the RRSP's ${RRSP_RULES.deadline} deadline gives you a little more time.`],
+  ];
+  useJsonLd(faqLd(faqs), "fhsa-calc-faq");
+  return (
+    <div className="ml-fade">
+      <ProvStyles />
+      <Breadcrumbs items={[["Home", "/"], ["Canadian Tax Guide", "/provinces"], ["FHSA tax savings calculator"]]} />
+      <PageHead kicker={`FREE CALCULATOR · ${TAX_YEAR} · DEADLINE ${FHSA_RULES.deadline.toUpperCase()}`} title={<>FHSA tax savings calculator <RedWord>by province</RedWord></>}
+        sub={`Enter your income, your province and your First Home Savings Account contribution. See roughly how much income tax it saves you for ${TAX_YEAR}, and what it really costs after the refund. Every number follows the CRA's official formulas.`} />
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <section style={{ marginTop: 8 }}>
+          <RrspCalculator account="FHSA" />
+        </section>
+        <section>
+          <h2 style={h2}>FHSA rules at a glance</h2>
+          <Table head={["Rule", "FHSA", "RRSP (for comparison)"]}
+            rows={[
+              ["Yearly limit", `${money(FHSA_RULES.limit)}`, `${money(RRSP_RULES.limit)} or ${RRSP_RULES.pct}% of last year's earned income`],
+              ["Unused room carried forward", `Up to ${money(FHSA_RULES.carry)} (so ${money(max)} max in one year)`, "All of it, no cap"],
+              ["Lifetime limit", money(FHSA_RULES.lifetime), "None"],
+              [`Deadline for ${TAX_YEAR}`, FHSA_RULES.deadline, RRSP_RULES.deadline],
+              ["Deductible", "Yes", "Yes"],
+              ["Withdrawal for your first home", "Tax-free, never paid back", "Up to the Home Buyers' Plan limit, paid back over 15 years"],
+            ]} />
+          <p style={{ ...para, marginTop: 12 }}>Over-contributing to an FHSA is taxed at 1% a month on the excess, with no {money(RRSP_RULES.cushion)} cushion like the RRSP. Read the full <Link to="/resources/fhsa-guide" style={{ color: B.redLink, fontWeight: 600 }}>FHSA guide</Link> for withdrawals, transfers and closing the account.</p>
+        </section>
+        <section>
+          <h2 style={h2}>FHSA questions</h2>
+          <Faqs faqs={faqs} />
+        </section>
+        <section>
+          <h2 style={h2}>More free tax calculators</h2>
+          <CalcCards skip={FHSA_CALC_SLUG} />
+        </section>
+        <section>
+          <h2 style={h2}>Track your FHSA room</h2>
+          <p style={para}>The <Link to="/trackers/fhsa-tracker" style={{ color: B.redLink, fontWeight: 600 }}>MapleSheet FHSA Tracker</Link> keeps your participation room, carry-forward and holdings in one Google Sheet. Saving with both accounts? The <Link to="/trackers/rrsp-fhsa-multi-brokerage" style={{ color: B.redLink, fontWeight: 600 }}>RRSP + FHSA Multi-Brokerage Tracker</Link> tracks both deductions and the Home Buyers' Plan together.</p>
+          <ul style={{ ...para, paddingLeft: 20 }}>
+            {guide("fhsa-guide", "The complete FHSA guide")}
+            {guide("fhsa-contribution-deadline-december-31", "FHSA contribution deadline: December 31")}
+            {guide("rrsp-vs-fhsa-tax-deductible-contributions", "RRSP vs FHSA: tax-deductible contributions")}
+          </ul>
+          <h2 style={h2}>Sources</h2>
+          <ul style={{ ...para, paddingLeft: 20 }}>
+            {[SRC.fhsaRoom, SRC.fhsaDeduct, SRC.fhsaOpen, SRC.t4127now, SRC.rq].map(([label, url]) => (
+              <li key={url} style={{ marginBottom: 6 }}><a href={url} target="_blank" rel="noopener noreferrer" style={{ color: B.grayLight }}>{label}</a></li>
+            ))}
+          </ul>
+          <p style={{ fontSize: 12.5, color: B.gray, lineHeight: 1.6, marginTop: 16 }}>FHSA rules checked against the CRA in December {TAX_YEAR}. Savings are MapleSheet's own estimates from the official rates. General education only, not tax advice. See our <Link to="/disclaimer" style={{ color: B.grayLight }}>disclaimer</Link>.</p>
         </section>
       </div>
     </div>
