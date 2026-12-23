@@ -133,6 +133,70 @@ function buildEmailHtml({ firstName, product }) {
   `;
 }
 
+// ─── Review request, 14 days after purchase ──────────────────────────────
+// Scheduled at purchase time with Resend's own scheduler (scheduled_at, up
+// to 30 days ahead), so no extra service, cron job or MailerLite automation
+// slot is needed. One email per order, never a reminder. Honest reviews
+// only: it asks for any rating, good or bad, and offers no reward for one.
+// To stop one before it goes out: Resend → Emails → find it (shows as
+// "Scheduled") → Cancel.
+const REVIEW_DELAY_DAYS = 14;
+
+function buildReviewEmailHtml({ firstName, product }) {
+  const reviewUrl = `${SITE_URL}/review?p=${encodeURIComponent(product.sku)}`;
+  return `
+    <div style="font-family: Arial, Helvetica, sans-serif; max-width: 560px; margin: 0 auto; color:${BRAND_TEXT}; line-height:1.5;">
+      <p>Hi ${firstName},</p>
+      <p>It's Lino from MapleSheet. You picked up the <b>${product.name}</b> about two weeks ago, so I wanted to check in.</p>
+      <p>How is it working for you? MapleSheet is just me, and honest feedback from real buyers is the best way for me to make the trackers better and help other Canadians decide if one is right for them.</p>
+      <p>If you have 2 minutes, I'd be grateful for a quick review. Good, bad or somewhere in between, all of it helps.</p>
+
+      <table cellpadding="0" cellspacing="0" style="width:100%; margin: 18px 0;">
+        <tr>
+          <td style="text-align:center;">
+            <a href="${reviewUrl}" style="display:inline-block; background:${BRAND_RED}; color:#FFFFFF; font-weight:bold; font-size:15px; text-decoration:none; padding:14px 26px; border-radius:6px;">
+              Leave a quick review
+            </a>
+          </td>
+        </tr>
+      </table>
+
+      <p>Stuck on something, or found a bug? Just reply to this email and I'll help you sort it out.</p>
+      <p>Thanks for supporting a small Canadian business.<br/>Lino, MapleSheet Co.</p>
+      <p style="color:${BRAND_GRAY}; font-size:12px; margin-top:24px;">You're getting this one-time email because you bought the ${product.name} at maplesheet.ca. We won't send reminders. If you'd rather not hear from us again, reply with "no more emails" and we'll make sure of it.<br/>MapleSheet Co. &middot; British Columbia, Canada &middot; ${SITE_URL}</p>
+    </div>
+  `;
+}
+
+async function scheduleReviewEmail({ to, name, product, sessionId }) {
+  if (!process.env.RESEND_API_KEY) return;
+  const firstName = (name || "").trim().split(" ")[0] || "there";
+  const sendAt = new Date(Date.now() + REVIEW_DELAY_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+      // Stripe can deliver the same event twice; this stops a second copy.
+      ...(sessionId ? { "Idempotency-Key": `review-${sessionId}` } : {}),
+    },
+    body: JSON.stringify({
+      from: FROM_EMAIL,
+      to,
+      reply_to: "hello@maplesheet.ca",
+      subject: `How's your ${product.name} working out?`,
+      html: buildReviewEmailHtml({ firstName, product }),
+      scheduled_at: sendAt,
+      tags: [{ name: "type", value: "review_request" }],
+    }),
+  });
+
+  if (!res.ok) {
+    console.error("stripe-webhook: review email schedule failed:", res.status, await res.text());
+  }
+}
+
 async function sendDeliveryEmail({ to, name, product }) {
   if (!process.env.RESEND_API_KEY) {
     console.error("stripe-webhook: RESEND_API_KEY not set — skipping delivery email");
@@ -198,6 +262,11 @@ export default async function handler(req, res) {
         // non-2xx here makes Stripe retry the *whole* event, and the
         // on-site reveal page is still the buyer's primary path regardless.
         console.error("stripe-webhook: sendDeliveryEmail threw:", err);
+      }
+      try {
+        await scheduleReviewEmail({ to: email, name, product, sessionId: session.id });
+      } catch (err) {
+        console.error("stripe-webhook: scheduleReviewEmail threw:", err);
       }
     } else {
       console.error(

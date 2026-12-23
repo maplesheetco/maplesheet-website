@@ -17,7 +17,7 @@
       "destination": "/api/merchant-feed"
     },
     {
-      "source": "/:page(trackers|tools|resources|provinces|about|contact|disclaimer|privacy)",
+      "source": "/:page(trackers|tools|resources|provinces|about|contact|disclaimer|privacy|review)",
       "destination": "/:page/index.html"
     },
     {
