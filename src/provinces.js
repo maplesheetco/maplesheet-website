@@ -465,6 +465,7 @@ export function provinceFaqs(p) {
 // visible heading lives in src/pages/Provinces.jsx (HUB_HEADING); the Google
 // title is here. Lino may still change either wording.
 export const PROVINCES_HUB_META = {
+  image: "/resources/canadian-tax-guide-banner.jpg",
   title: `Canadian Tax Brackets by Province: ${TAX_YEAR} & ${NEXT_YEAR} | MapleSheet`,
   description: `Compare ${TAX_YEAR} & ${NEXT_YEAR} tax brackets in all 13 provinces and territories, your combined rate, what an RRSP or FHSA saves, and how capital gains and dividends are taxed.`,
 };
