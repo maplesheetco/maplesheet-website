@@ -625,7 +625,7 @@ export function Footer() {
               the LinoCon Digital credit on its own line. */}
           <div className="ml-foot-bottom" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, paddingTop: 18, borderTop: `1px solid ${B.line}`, textAlign: "center" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px 14px", flexWrap: "wrap", fontSize: 13, color: B.gray }}>
-              <span>© 2026 MapleSheet Co. All rights reserved.</span>
+              <span>© {new Date().getFullYear()} MapleSheet Co. All rights reserved.</span>
               <span style={{ color: B.line }} aria-hidden="true">·</span>
               <CopyEmail />
               <span style={{ color: B.line }} aria-hidden="true">·</span>
