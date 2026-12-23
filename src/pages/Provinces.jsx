@@ -533,10 +533,10 @@ function RateCalculator() {
 }
 
 // Banner image at the top of each calculator page (Lino's artwork, 16:9).
-function CalcBanner({ meta, alt }) {
+function CalcBanner({ meta, alt, width = 1672, height = 941 }) {
   return (
     <div style={{ maxWidth: 880, margin: "4px auto 22px" }}>
-      <Picture src={meta.image} alt={alt} eager width="1672" height="941"
+      <Picture src={meta.image} alt={alt} eager width={width} height={height}
         style={{ width: "100%", height: "auto", display: "block", borderRadius: 16, border: `1px solid ${B.line}` }} />
     </div>
   );
@@ -586,6 +586,7 @@ export function ProvincesHub() {
       <Breadcrumbs items={[["Home", "/"], ["Canadian Tax Guide"]]} />
       <PageHead kicker={`EVERY PROVINCE & TERRITORY · ${TAX_YEAR} & ${NEXT_YEAR}`} title={<>{HUB_HEADING.before} <RedWord>{HUB_HEADING.red}</RedWord></>} sub={HUB_SUB} />
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px" }}>
+        <CalcBanner meta={PROVINCES_HUB_META} width={1774} height={887} alt="MapleSheet Canadian Tax Guide by Province: provincial tax guides, tax calculators, RRSP and FHSA tax savings, take-home pay tools" />
         <nav aria-label="On this page" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
           {[["#calculators", "Free calculators"], ["#compare", "Compare all 13"], ["#calculator", "Take-home pay calculator"], ["#next-dollar", "What you'd pay"], ["#save", "Ways to save tax"], ["#investing", "How investments are taxed"], ["#trackers", "Tracker for your goal"], ["#guides", "Province guides"], ["#questions", "Questions"], ["#sources", "Sources"]].map(([href, label]) => (
             <a key={href} href={href} style={{ fontSize: 13, color: B.grayLight, background: B.black2, border: `1px solid ${B.line}`, borderRadius: 999, padding: "6px 13px", textDecoration: "none" }}>{label}</a>
